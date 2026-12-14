@@ -1,0 +1,800 @@
+[
+  {
+    "name": "standard_utm_and_click_ids",
+    "input": "https://blog.rust-lang.org/2025/05/15/Rust-1.87.0.html?utm_source=newsletter&utm_medium=email&utm_campaign=release&fbclid=IwAR3x9kLmPqRsTuVwXyZ1234567890",
+    "expected": "https://blog.rust-lang.org/2025/05/15/Rust-1.87.0.html",
+    "expect_changed": true
+  },
+  {
+    "name": "novel_unseen_clid_and_random_tracker",
+    "input": "https://engineering.example.org/posts/zero-copy-parsers?acme_clid=998123&zpx_trk=a9B2c7D4e8F1g6H3j5K9",
+    "expected": "https://engineering.example.org/posts/zero-copy-parsers",
+    "expect_changed": true
+  },
+  {
+    "name": "youtube_preserve_video_and_timestamp_strip_si_fbclid",
+    "input": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=95s&si=8aF2k9LmP3qRsTuV&fbclid=IwAR2abc",
+    "expected": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=95s",
+    "expect_changed": true
+  },
+  {
+    "name": "youtu_be_strip_share_si",
+    "input": "https://youtu.be/dQw4w9WgXcQ?si=X9kLm2PqRsT4vW8z",
+    "expected": "https://youtu.be/dQw4w9WgXcQ",
+    "expect_changed": true
+  },
+  {
+    "name": "x_twitter_share_pair_s_and_t",
+    "input": "https://x.com/rustlang/status/189234190823?s=20&t=AbCdEfGhIjKlMnOpQrStUv",
+    "expected": "https://x.com/rustlang/status/189234190823",
+    "expect_changed": true
+  },
+  {
+    "name": "wordpress_search_query_s_preserved",
+    "input": "https://example.org/?s=rust+async&utm_source=mastodon",
+    "expected": "https://example.org/?s=rust+async",
+    "expect_changed": true
+  },
+  {
+    "name": "github_git_ref_preserved_while_utm_stripped",
+    "input": "https://github.com/rust-lang/cargo/blob/master/Cargo.toml?ref=main&utm_source=weekly",
+    "expected": "https://github.com/rust-lang/cargo/blob/master/Cargo.toml?ref=main",
+    "expect_changed": true
+  },
+  {
+    "name": "aws_s3_presigned_url_untouched",
+    "input": "https://artifacts.s3.amazonaws.com/releases/shuddhi.tar.gz?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20261211%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261211T120000Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=9f81a2b3c4d5e6f708192a3b4c5d6e7f",
+    "expected": "https://artifacts.s3.amazonaws.com/releases/shuddhi.tar.gz?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20261211%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261211T120000Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=9f81a2b3c4d5e6f708192a3b4c5d6e7f",
+    "expect_changed": false
+  },
+  {
+    "name": "azure_sas_url_untouched",
+    "input": "https://myaccount.blob.core.windows.net/container/file.zip?sv=2023-01-03&ss=b&srt=o&sp=r&se=2026-12-12T00:00:00Z&sig=AbCdEf1234567890",
+    "expected": "https://myaccount.blob.core.windows.net/container/file.zip?sv=2023-01-03&ss=b&srt=o&sp=r&se=2026-12-12T00:00:00Z&sig=AbCdEf1234567890",
+    "expect_changed": false
+  },
+  {
+    "name": "oauth_oidc_handshake_untouched",
+    "input": "https://auth.example.com/oauth/authorize?client_id=web_portal&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&response_type=code&state=randomStateToken99&nonce=nonceVal88",
+    "expected": "https://auth.example.com/oauth/authorize?client_id=web_portal&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&response_type=code&state=randomStateToken99&nonce=nonceVal88",
+    "expect_changed": false
+  },
+  {
+    "name": "nested_redirect_wrappers_facebook_and_google",
+    "input": "https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.google.com%2Furl%3Fq%3Dhttps%253A%252F%252Fnews.ycombinator.com%252Fitem%253Fid%253D40123456%2526utm_source%253Dfb&h=AT2xyz",
+    "expected": "https://news.ycombinator.com/item?id=40123456",
+    "expect_changed": true
+  },
+  {
+    "name": "base64_encoded_redirect_wrapper",
+    "input": "https://mailer.example.net/click?target=aHR0cHM6Ly9kb2NzLnJzL3VybC8yLjUuMi91cmwvP3V0bV9zb3VyY2U9bmV3c2xldHRlcg",
+    "expected": "https://docs.rs/url/2.5.2/url/",
+    "expect_changed": true
+  },
+  {
+    "name": "google_amp_viewer_unwrapped_and_cleaned",
+    "input": "https://www.google.com/amp/s/arstechnica.com/information-technology/2025/01/rust-security/?utm_source=amp_viewer",
+    "expected": "https://arstechnica.com/information-technology/2025/01/rust-security/",
+    "expect_changed": true
+  },
+  {
+    "name": "amp_cdn_cache_unwrapped",
+    "input": "https://arstechnica-com.cdn.ampproject.org/c/s/arstechnica.com/science/2025/03/fusion-milestone/?fbclid=IwAR0xyz",
+    "expected": "https://arstechnica.com/science/2025/03/fusion-milestone/",
+    "expect_changed": true
+  },
+  {
+    "name": "path_embedded_amazon_ref_stripped",
+    "input": "https://www.amazon.com/dp/B08N5WRWNW/ref=sr_1_1?utm_source=deal_alert",
+    "expected": "https://www.amazon.com/dp/B08N5WRWNW",
+    "expect_changed": true
+  },
+  {
+    "name": "e2ee_fragment_preserved_while_tracking_query_cleaned",
+    "input": "https://send.bitwarden.com/?utm_source=share#!aBcDeFgHiJkLmNoPqRsTuVwXyZ123456",
+    "expected": "https://send.bitwarden.com/#!aBcDeFgHiJkLmNoPqRsTuVwXyZ123456",
+    "expect_changed": true
+  },
+  {
+    "name": "fragment_tracking_and_text_highlight_cleaned",
+    "input": "https://developer.mozilla.org/en-US/docs/Web/API#utm_source=search&fbclid=IwAR3abc",
+    "expected": "https://developer.mozilla.org/en-US/docs/Web/API",
+    "expect_changed": true
+  },
+  {
+    "name": "scroll_to_text_fragment_preserved_by_default_as_highlight_directive",
+    "input": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#ownership-rules:~:text=Each%20value%20in%20Rust",
+    "expected": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#ownership-rules:~:text=Each%20value%20in%20Rust",
+    "expect_changed": false
+  },
+  {
+    "name": "pii_email_leak_parameter_stripped",
+    "input": "https://newsletter.example.com/articles/weekly-digest?subscriber_email=alex.morgan@example.org",
+    "expected": "https://newsletter.example.com/articles/weekly-digest",
+    "expect_changed": true
+  },
+  {
+    "name": "archive_org_tool_not_unwrapped",
+    "input": "https://web.archive.org/web/20250101000000/https://example.org/docs",
+    "expected": "https://web.archive.org/web/20250101000000/https://example.org/docs",
+    "expect_changed": false
+  },
+  {
+    "name": "suite_01_amazon_product_strips_all_search_and_affiliate_keeps_variants",
+    "input": "https://www.amazon.com/Sony-WH-1000XM5/dp/B09XS7JWHH/ref=sr_1_3?crid=2ABC123XYZ&dib=eyJ2IjoiMSJ9&dib_tag=se&keywords=sony+wh-1000xm5&qid=1712345678&sprefix=sony%2Caps%2C120&sr=8-3&tag=myaffiliate-20&th=1&psc=1",
+    "expected": "https://www.amazon.com/Sony-WH-1000XM5/dp/B09XS7JWHH?th=1&psc=1",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_02_nested_redirect_facebook_c_array_no_leak",
+    "input": "https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.google.com%2Furl%3Fq%3Dhttps%253A%252F%252Fexample.com%252Farticle%253Fid%253D42%2526utm_source%253Dfb%26fbclid%3DIwAR123xyz&h=AT2xyz&c[0]=AT1abc",
+    "expected": "https://example.com/article?id=42",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_03_youtube_preserves_playlist_time_strips_feature_shared_pp_si",
+    "input": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL12345&index=2&t=45s&si=8aF2k9LmP3qRsTuV&pp=ygUOcmljayBhc3RsZXk%3D&feature=shared&utm_source=copy",
+    "expected": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL12345&index=2&t=45s",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_04_x_twitter_strips_all_share_params",
+    "input": "https://x.com/rustlang/status/189234190823?s=20&t=AbCdEfGhIjKlMnOpQrStUv&ref_src=twsrc%5Etfw&ref_url=https%3A%2F%2Fexample.com",
+    "expected": "https://x.com/rustlang/status/189234190823",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_05_collision_trap_preserves_s_t_page_sort_strips_trackers",
+    "input": "https://example.org/search?s=rust+async&t=120s&page=2&sort=newest&gclid=Cj0Kabc123&gbraid=0AAAAADxyz&srsltid=AfmBOoq123&utm_campaign=spring",
+    "expected": "https://example.org/search?s=rust+async&t=120s&page=2&sort=newest",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_06_parser_edge_case_mixed_case_double_amp_fragment",
+    "input": "https://example.org/docs?q=rust&&UTM_SOURCE=x&Utm_Medium=y&#Syntax",
+    "expected": "https://example.org/docs?q=rust#Syntax",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_07_aliexpress_strips_curPageLogUid_and_all_telemetry",
+    "input": "https://www.aliexpress.com/item/100500123456.html?spm=a2g0o.productlist.0.0&algo_pvid=9a8b7c6d&algo_exp_id=12345678&pdp_npi=4%40dis&utparam-url=scene%3Asearch&curPageLogUid=abc123XYZ789",
+    "expected": "https://www.aliexpress.com/item/100500123456.html",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_08_google_amp_strips_proxy_trailing_amp_and_stack",
+    "input": "https://www.google.com/amp/s/example.org/ai-agents-security/amp/?_gl=1*abc&_kx=xyz123&mc_cid=abc&mc_eid=def&_hsenc=p2ANqtz&vero_id=999",
+    "expected": "https://example.org/ai-agents-security/",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_09_linkedin_preserves_utf8_strips_rcm_lipi_trackingId_trk",
+    "input": "https://www.linkedin.com/posts/devuser_launch-%F0%9F%9A%80-activity-7123456789?utm_source=share&lipi=urn%3Ali%3Apage%3Ad_flagship3_feed&trackingId=AbCdEfGhIjKlMnOpQrStUv%3D%3D&trk=public_post&rcm=ACoAAABcDefGhIjKlMnOpQrStUvWxYz",
+    "expected": "https://www.linkedin.com/posts/devuser_launch-%F0%9F%9A%80-activity-7123456789",
+    "expect_changed": true
+  },
+  {
+    "name": "suite_10_path_redirect_aws_ses_cl0_redditmail",
+    "input": "https://click.redditmail.com/CL0/https:%2F%2Fwww.reddit.com%2Fr%2Fprogramming%2Fcomments%2F1abc2de%2Furl_cleaning_guide%2F%3Futm_source%3Ddigest%26utm_medium%3Demail%26rdt%3D49102/1/0100018f1234abcd-0000-1111/hash123",
+    "expected": "https://www.reddit.com/r/programming/comments/1abc2de/url_cleaning_guide/",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_01_proofpoint_v2_unwrapped_cleanly",
+    "input": "https://urldefense.proofpoint.com/v2/url?u=https-3A__techblog.example.com_post_99-3Fid-3D7-26utm-5Fsource-3Dmail&d=DwMFAg&c=abc&r=xyz&m=123&s=456&e=",
+    "expected": "https://techblog.example.com/post/99?id=7",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_01b_proofpoint_v3_unwrapped_cleanly",
+    "input": "https://urldefense.com/v3/__https://techblog.example.com/post/99?id=7&utm_campaign=digest__;!!AbCdEf123!xyz$",
+    "expected": "https://techblog.example.com/post/99?id=7",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_02_three_layer_redirect_and_substack_tried_redirect",
+    "input": "https://nam10.safelinks.protection.outlook.com/?url=https%3A%2F%2Fl.instagram.com%2F%3Fu%3Dhttps%253A%252F%252Fsubstack.com%252Fhome%252Fpost%252Fp-123456%253FtriedRedirect%253Dtrue%2526r%253D2a9x4f%2526utm_source%253Dsubstack%2526utm_medium%253Demail%26e%3DAT1xyz&data=05%7C02&sdata=abc&reserved=0",
+    "expected": "https://substack.com/home/post/p-123456",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_03_base64_sophos_unwrapped_keeps_tab",
+    "input": "https://click.mailer.example.org/click?u=aHR0cHM6Ly9kb2NzLmV4YW1wbGUub3JnL3JlZmVyZW5jZT90YWI9YXBpJnV0bV9zb3VyY2U9YXBw",
+    "expected": "https://docs.example.org/reference?tab=api",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_04_spa_hash_route_cleaning",
+    "input": "https://app.example.com/#/dashboard/reports?team=infra&range=30d&utm_source=slack&fbclid=IwAR3xyz&_ga=2.123",
+    "expected": "https://app.example.com/#/dashboard/reports?team=infra&range=30d",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_06_tiktok_full_telemetry_stack",
+    "input": "https://www.tiktok.com/@creator/video/734567890123?_r=1&_t=8kLmN2PqRsT&is_from_webapp=1&sender_device=pc&web_id=7123456789012345678&checksum=a9f2c8e4d1b3&sec_uid=MS4wLjABAAAA&share_app_id=1233&tt_from=copy&u_code=d123abc",
+    "expected": "https://www.tiktok.com/@creator/video/734567890123",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_07_ebay_cluster_strips_10_trackers_preserves_var",
+    "input": "https://www.ebay.com/itm/123456789012?hash=item1cb8abc123&amdata=enc%3AAQAIAAAA4G&mkcid=1&mkrid=711-53200-19255-0&siteid=0&campid=5338000000&customid=deal123&toolid=10001&mkevt=1&_trkparms=ispr%3D1&var=423456789",
+    "expected": "https://www.ebay.com/itm/123456789012?var=423456789",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_08_idn_punycode_and_duplicate_functional_keys",
+    "input": "https://bücher.example.org/search?keywords=rust&tag=async&tag=systems&mtm_campaign=promo&pk_source=feed&fbclid=IwAR1abc",
+    "expected": "https://xn--bcher-kva.example.org/search?keywords=rust&tag=async&tag=systems",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_09_ad_ids_branch_match_id_preserves_text_fragment",
+    "input": "https://www.linkedin.com/jobs/view/12345?msclkid=123&twclid=456&ttclid=789&li_fat_id=abc&yclid=def&dclid=ghi&wbraid=0AAAAjkl&_branch_referrer=H4sIAAAAAAAAA8soKSkottLX&_branch_match_id=1234567890123456789#:~:text=zero%2Dtrust%20architecture",
+    "expected": "https://www.linkedin.com/jobs/view/12345#:~:text=zero%2Dtrust%20architecture",
+    "expect_changed": true
+  },
+  {
+    "name": "round2_10_scheme_smuggling_blocks_javascript_strips_utm",
+    "input": "https://l.facebook.com/l.php?u=javascript:alert(1)&utm_source=phish",
+    "expected": "https://l.facebook.com/l.php?u=javascript:alert(1)",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_01_proofpoint_v3_substitution_table",
+    "input": "https://urldefense.com/v3/__https://app.example.org/docs/v2?price=*99&sep=a*b&mode=fast*&utm_source=mail&utm_medium=cpc__;JDsh!!AbCdEf123!xyz$",
+    "expected": "https://app.example.org/docs/v2?price=$99&sep=a;b&mode=fast!",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_01b_proofpoint_v3_run_length",
+    "input": "https://urldefense.com/v3/__https://app.example.org/docs/v2?price=*99&note=done**A&utm_source=mail__;JCEh!!AbCdEf123!xyz$",
+    "expected": "https://app.example.org/docs/v2?price=$99&note=done!!",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_02_yahoo_ru_and_guce_guccounter",
+    "input": "https://r.search.yahoo.com/_ylt=Awr/RU=https%3a%2f%2fnews.example.com%2fstory%3fid%3d42000%26guce_referrer%3DaHR0cHM6Ly95YWhvby5jb20%26guccounter%3d1%26utm_source%3dyahoo/RK=2/RS=abc",
+    "expected": "https://news.example.com/story?id=42000",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_03_gcs_v4_signed_url_untouched",
+    "input": "https://storage.googleapis.com/releases/app.zip?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=svc%40proj.iam.gserviceaccount.com%2F20261211%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20261211T120000Z&X-Goog-Expires=3600&X-Goog-SignedHeaders=host&X-Goog-Signature=deadbeef123456&ref=release-notes",
+    "expected": "https://storage.googleapis.com/releases/app.zip?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=svc%40proj.iam.gserviceaccount.com%2F20261211%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20261211T120000Z&X-Goog-Expires=3600&X-Goog-SignedHeaders=host&X-Goog-Signature=deadbeef123456&ref=release-notes",
+    "expect_changed": false
+  },
+  {
+    "name": "round3_04_oauth_redirect_uri_preserved",
+    "input": "https://auth.example.com/authorize?client_id=app_1&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&response_type=code&state=s123&utm_source=login_btn",
+    "expected": "https://auth.example.com/authorize?client_id=app_1&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&response_type=code&state=s123",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_05_malformed_percent_and_plus",
+    "input": "https://example.org/search?q=C%2B%2B+100%25+fast&broken=50%ZZbad&utm_source=x",
+    "expected": "https://example.org/search?q=C%2B%2B+100%25+fast&broken=50%25ZZbad",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_06_data_smuggling_blocked_preserves_carrier",
+    "input": "https://l.facebook.com/l.php?u=data:text/html,<script>alert(1)</script>&fbclid=IwAR123abc",
+    "expected": "https://l.facebook.com/l.php?u=data:text/html,%3Cscript%3Ealert(1)%3C/script%3E",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_07_instagram_reel_strips_all",
+    "input": "https://www.instagram.com/reel/C8abc123XYZ/?igsh=MzRlODBiNWFlZA==&utm_source=ig_web_copy_link&utm_campaign=loading&ig_mid=9A8B7C6D&ig_rid=1234ABCD",
+    "expected": "https://www.instagram.com/reel/C8abc123XYZ/",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_08_spotify_episode_strips_nd_keeps_t",
+    "input": "https://open.spotify.com/episode/5abcXYZ123456?si=a9b8c7d6e5f4&context=spotify%3Ashow%3A123&dlsi=xyz123abc&utm_source=copy&nd=1&t=1234",
+    "expected": "https://open.spotify.com/episode/5abcXYZ123456?t=1234",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_09_ipv6_and_valueless_flag",
+    "input": "https://[2001:db8::1]:8443/v1/status?format=json&empty=&verbose&utm_source=dev&gclid=Cj0Kabc123",
+    "expected": "https://[2001:db8::1]:8443/v1/status?format=json&empty=&verbose",
+    "expect_changed": true
+  },
+  {
+    "name": "round3_10_enterprise_stack_preserves_text_fragment",
+    "input": "https://docs.example.org/api/v2/rate-limits?mkt_tok=eyJ&hsa_acc=1&hsa_cam=2&hsa_grp=3&hsa_ad=4&hsa_src=g&hsa_net=adwords&s_cid=99&fb_ref=btn&_openstat=ZGlyZWN0&_utm=1&utm_source=chatgpt.com#overview:~:text=rate%20limiting",
+    "expected": "https://docs.example.org/api/v2/rate-limits#overview:~:text=rate%20limiting",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_02_proofpoint_v1_html_entity_unescaped",
+    "input": "https://urldefense.proofpoint.com/v1/url?u=https%3A%2F%2Fexample.com%2Fdocs%3Fid%3D77%26amp%3Bpage%3D2%26amp%3Butm_source%3Dmail&k=abc123&r=def456&m=ghi789&s=jkl012",
+    "expected": "https://example.com/docs?id=77&page=2",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_03_barracuda_linkprotect_unwraps_a_carrier",
+    "input": "https://linkprotect.cudasvc.com/url?a=https%3a%2f%2fblog.example.dev%2fpost%3fid%3d88&c=E,1,abcdef123456&typo=1",
+    "expected": "https://blog.example.dev/post?id=88",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_07_bing_ck_a_versioned_base64_unwraps",
+    "input": "https://www.bing.com/ck/a?!&&p=123456abcdef&ptn=3&ver=2&hsh=3&fclid=0000&u=a1aHR0cHM6Ly9leGFtcGxlLmNvbS9wP2lkPTk&ntb=1",
+    "expected": "https://example.com/p?id=9",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_10_tab_obfuscated_javascript_smuggling_blocked",
+    "input": "https://l.example.org/redirect?q=java%09script:alert(1)&utm_source=phish",
+    "expected": "https://l.example.org/redirect?q=java%09script:alert(1)",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_11_file_scheme_smuggling_blocked_preserves_carrier",
+    "input": "https://l.facebook.com/l.php?u=file%3A%2F%2F%2Fetc%2Fpasswd&fbclid=IwAR123abc",
+    "expected": "https://l.facebook.com/l.php?u=file%3A%2F%2F%2Fetc%2Fpasswd",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_12_userinfo_host_spoof_never_triggers_amazon_rules",
+    "input": "https://www.amazon.com@evil.example.net/dp/B09XS7JWHH?tag=foo-20&keywords=bar",
+    "expected": "https://www.amazon.com@evil.example.net/dp/B09XS7JWHH?tag=foo-20&keywords=bar",
+    "expect_changed": false
+  },
+  {
+    "name": "round4_13_double_slash_path_confusion_preserves_feature_keep",
+    "input": "https://proxy.example.com//www.youtube.com/watch?v=dQw4w9WgXcQ&feature=keep",
+    "expected": "https://proxy.example.com//www.youtube.com/watch?v=dQw4w9WgXcQ&feature=keep",
+    "expect_changed": false
+  },
+  {
+    "name": "round4_14_subdomain_suffix_spoofing_preserves_s_and_t",
+    "input": "https://x.com.evil.example/user/status/123456?s=20&t=99",
+    "expected": "https://x.com.evil.example/user/status/123456?s=20&t=99",
+    "expect_changed": false
+  },
+  {
+    "name": "round4_17_azure_blob_sas_signature_preserved",
+    "input": "https://myacct.blob.core.windows.net/container/file.pdf?sv=2023-11-03&ss=bfqt&srt=sco&sp=rl&se=2026-12-31T00:00:00Z&sig=AbCdEfGh123456&utm_source=email",
+    "expected": "https://myacct.blob.core.windows.net/container/file.pdf?sv=2023-11-03&ss=bfqt&srt=sco&sp=rl&se=2026-12-31T00:00:00Z&sig=AbCdEfGh123456&utm_source=email",
+    "expect_changed": false
+  },
+  {
+    "name": "round4_19_firebase_storage_token_preserved",
+    "input": "https://firebasestorage.googleapis.com/v0/b/my-app.appspot.com/o/docs%2Freport%2F2026.pdf?alt=media&token=9f8e7d6c-5b4a-4321-8765-1a2b3c4d5e6f&utm_source=slack",
+    "expected": "https://firebasestorage.googleapis.com/v0/b/my-app.appspot.com/o/docs%2Freport%2F2026.pdf?alt=media&token=9f8e7d6c-5b4a-4321-8765-1a2b3c4d5e6f",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_20_unsubscribe_preserves_email_and_mkt_tok",
+    "input": "https://news.example.com/unsubscribe?email=user%40example.com&mkt_tok=123-ABC-456",
+    "expected": "https://news.example.com/unsubscribe?email=user%40example.com&mkt_tok=123-ABC-456",
+    "expect_changed": false
+  },
+  {
+    "name": "round4_22_magic_login_jwt_and_next_preserved",
+    "input": "https://app.example.com/magic-login?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzQ1NiJ9.dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk&next=%2Fdashboard&utm_source=email",
+    "expected": "https://app.example.com/magic-login?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzQ1NiJ9.dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk&next=%2Fdashboard",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_23_google_sheets_strips_usp_keeps_gid_range",
+    "input": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit?gid=0&range=A1:D10&usp=sharing&utm_source=slack",
+    "expected": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit?gid=0&range=A1:D10",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_24_shopify_cart_preserves_discount_and_checkout_email",
+    "input": "https://shop.example.com/cart/40123456:1?discount=SAVE20&checkout%5Bemail%5D=buyer%40example.com&utm_source=fb",
+    "expected": "https://shop.example.com/cart/40123456:1?discount=SAVE20&checkout%5Bemail%5D=buyer%40example.com",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_25_amazon_india_gp_product",
+    "input": "https://www.amazon.in/gp/product/B09XS7JWHH/ref=ox_sc_act_title_1?smid=AT95IG9ONZD7S&psc=1&language=en_IN&tag=site-21&linkCode=ll1&linkId=abc123&ref_=as_li_ss_tl",
+    "expected": "https://www.amazon.in/gp/product/B09XS7JWHH?psc=1&language=en_IN",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_26_flipkart_param_bomb_keeps_pid",
+    "input": "https://www.flipkart.com/apple-iphone-15-black-128-gb/p/itm6ac6485515ae4?pid=MOBGTAGPTB3VS24W&lid=LSTMOBGTAGPTB3VS24W7U5Y&marketplace=FLIPKART&q=iphone+15&store=tyy%2F4io&srno=s_1_1&otracker=search&otracker1=search&fm=organic&iid=12345&ppt=sp&ppn=sp&ssid=abcde&utm_source=share",
+    "expected": "https://www.flipkart.com/apple-iphone-15-black-128-gb/p/itm6ac6485515ae4?pid=MOBGTAGPTB3VS24W",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_28_temu_telemetry_keeps_goods_id",
+    "input": "https://www.temu.com/goods.html?goods_id=601099512345678&refer_page_sn=10005&refer_source=10018&freesia_scene=2&_oak_freesia_scene=2&search_key=wireless+earbuds&refer_page_el_sn=200049",
+    "expected": "https://www.temu.com/goods.html?goods_id=601099512345678",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_31_airbnb_booking_strips_appsflyer_and_session",
+    "input": "https://www.airbnb.com/rooms/49281736?check_in=2026-07-10&check_out=2026-07-15&adults=2&source_impression_id=p3_1710000000_abc&previous_page_section_name=1000&federated_search_id=9f8e7d6c-5b4a-4321-8765-0123456789ab&c=.pi0.pk123&af_xp=custom",
+    "expected": "https://www.airbnb.com/rooms/49281736?check_in=2026-07-10&check_out=2026-07-15&adults=2",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_32_etsy_gallery_strips_pro_and_organic_click",
+    "input": "https://www.etsy.com/listing/123456789/handmade-ceramic-mug?click_key=abc123&click_sum=def456&ref=sr_gallery-1-2&pro=1&organic_search_click=1&ga_order=most_relevant&variation0=99887766",
+    "expected": "https://www.etsy.com/listing/123456789/handmade-ceramic-mug?variation0=99887766",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_33_meta_threads_strips_xmt_and_slof",
+    "input": "https://www.threads.net/@zuck/post/C8abcXYZ123?xmt=AQGz123abc&slof=1",
+    "expected": "https://www.threads.net/@zuck/post/C8abcXYZ123",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_37_medium_friend_link_preserves_sk_and_friends_link",
+    "input": "https://medium.com/@author/deep-architecture-guide-9a8b7c6d5e4f?sk=9f8e7d6c5b4a3210fedcba9876543210&source=friends_link&utm_source=twitter",
+    "expected": "https://medium.com/@author/deep-architecture-guide-9a8b7c6d5e4f?sk=9f8e7d6c5b4a3210fedcba9876543210&source=friends_link",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_38_bilibili_strips_buvid_and_keeps_p_t",
+    "input": "https://www.bilibili.com/video/BV1xx411c7mD/?p=2&t=135&vd_source=a1b2c3d4e5f6&spm_id_from=333.337&buvid=XY1234567890ABCDEF",
+    "expected": "https://www.bilibili.com/video/BV1xx411c7mD/?p=2&t=135",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_39_apple_music_strips_app_ct_at",
+    "input": "https://music.apple.com/us/album/time/1234567890?i=1234567899&ls=1&app=music&ct=share_link&at=1010l1234&itsct=music_box&itscg=30200",
+    "expected": "https://music.apple.com/us/album/time/1234567890?i=1234567899",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_40_google_search_strips_oq_sourceid_uact",
+    "input": "https://www.google.com/search?q=rust+async+tokio&oq=rust+asy&gs_lcrp=EgZjaHJvbWUqBggA&sourceid=chrome&uact=5&ved=0ahUKEwi123&ei=abc123&sca_esv=9f8e7d",
+    "expected": "https://www.google.com/search?q=rust+async+tokio",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_41_matrix_params_strips_jsessionid_keeps_color",
+    "input": "https://shop.example.com/catalog/item;jsessionid=ABC123DEF456;color=blue?id=77&utm_source=mail&fbclid=IwAR123",
+    "expected": "https://shop.example.com/catalog/item;color=blue?id=77",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_45_wayback_archive_never_unwraps",
+    "input": "https://web.archive.org/web/20250101000000/https://example.com/article?id=42",
+    "expected": "https://web.archive.org/web/20250101000000/https://example.com/article?id=42",
+    "expect_changed": false
+  },
+  {
+    "name": "round4_46_malformed_double_question_mark_recovers_cleanly",
+    "input": "https://example.com/page?id=77?utm_source=mail&tab=info&fbclid=IwAR123",
+    "expected": "https://example.com/page?id=77&tab=info",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_18_cloudfront_signed_url_preserved",
+    "input": "https://d111111abcdef8.cloudfront.net/private/report.pdf?Expires=1799999999&Signature=AbCdEf123456__~&Key-Pair-Id=APKAJ123456&utm_source=portal",
+    "expected": "https://d111111abcdef8.cloudfront.net/private/report.pdf?Expires=1799999999&Signature=AbCdEf123456__~&Key-Pair-Id=APKAJ123456&utm_source=portal",
+    "expect_changed": false
+  },
+  {
+    "name": "round4_21_github_pr_diff_preserves_state_and_ref",
+    "input": "https://github.com/rust-lang/rust/pull/12345/files?diff=split&w=1&ref=main&utm_source=newsletter#diff-1234abcd",
+    "expected": "https://github.com/rust-lang/rust/pull/12345/files?diff=split&w=1&ref=main#diff-1234abcd",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_27_myntra_pmax_keeps_skuId",
+    "input": "https://www.myntra.com/jackets/roadster/roadster-men-jacket/12345678/buy?skuId=99887766&utm_source=dms_google&utm_medium=pmax_cpc&gad_source=1&gclid=Cj0Kabc123",
+    "expected": "https://www.myntra.com/jackets/roadster/roadster-men-jacket/12345678/buy?skuId=99887766",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_43_encoded_json_query_preserves_encoding",
+    "input": "https://api.example.com/v1/search?filter=%7B%22status%22%3A%22open%22%2C%22q%22%3A%22a%3Fb%22%7D&utm_source=docs",
+    "expected": "https://api.example.com/v1/search?filter=%7B%22status%22%3A%22open%22%2C%22q%22%3A%22a%3Fb%22%7D",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_44_telugu_japanese_emoji_utf8_preserved",
+    "input": "https://example.org/wiki/%E0%B0%A4%E0%B1%86%E0%B0%B2%E0%B1%81%E0%B0%97%E0%B1%81/%E6%97%A5%E6%9C%AC%E8%AA%9E?lang=te&badge=%F0%9F%9A%80&utm_source=social",
+    "expected": "https://example.org/wiki/%E0%B0%A4%E0%B1%86%E0%B0%B2%E0%B1%81%E0%B0%97%E0%B1%81/%E6%97%A5%E6%9C%AC%E8%AA%9E?lang=te&badge=%F0%9F%9A%80",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_47_fragment_only_trackers_stripped_cleanly",
+    "input": "https://example.com/article#xtor=RSS-1&utm_source=feed&fbclid=IwAR123",
+    "expected": "https://example.com/article",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_48_megaboss_38_trackers_keeps_plan_pro",
+    "input": "https://saas.example.com/pricing?plan=pro&utm_source=google&utm_medium=cpc&utm_campaign=brand&utm_term=saas&utm_content=hero&utm_id=cmp1&utm_source_platform=ads&utm_creative_format=text&utm_marketing_tactic=remarketing&gclid=Cj0Kabc&gbraid=0AAAAAD&wbraid=0AAAAAE&gclsrc=aw.ds&gad_source=1&fbclid=IwAR123&msclkid=ms123&twclid=tw123&ttclid=tt123&li_fat_id=li123&yclid=yc123&dclid=dc123&srsltid=AfmBO123&mc_cid=mc1&mc_eid=mc2&_hsenc=p2ANq&_hsmi=99&__hstc=1.2.3&__hssc=1.2.3&__hsfp=99&hsa_acc=1&hsa_cam=2&hsa_grp=3&hsa_ad=4&hsa_src=g&hsa_net=adwords&mkt_tok=eyJ&vero_id=v123&_ga=GA1.2.3",
+    "expected": "https://saas.example.com/pricing?plan=pro",
+    "expect_changed": true
+  },
+  {
+    "name": "round4_49_punycode_homograph_remains_punycode",
+    "input": "https://xn--80ak6aa92e.example/login?next=%2Fhome&utm_source=email",
+    "expected": "https://xn--80ak6aa92e.example/login?next=%2Fhome",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_01_same_host_double_redirect_fb_to_fb",
+    "input": "https://l.facebook.com/l.php?u=https%3A%2F%2Fl.facebook.com%2Fl.php%3Fu%3Dhttps%253A%252F%252Fexample.org%252Fok&h=AT1",
+    "expected": "https://example.org/ok",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_02_six_hop_depth_bomb_unwraps_completely",
+    "input": "https://nam10.safelinks.protection.outlook.com/?url=https%3A%2F%2Fl.facebook.com%2Fl.php%3Fu%3Dhttps%253A%252F%252Fl.instagram.com%252F%253Fu%253Dhttps%25253A%25252F%25252Fwww.google.com%25252Furl%25253Fq%25253Dhttps%2525253A%2525252F%2525252Fvk.com%2525252Faway.php%2525253Fto%2525253Dhttps%252525253A%252525252F%252525252Fsteamcommunity.com%252525252Flinkfilter%252525252F%252525253Furl%252525253Dhttps%25252525253A%25252525252F%25252525252Fexample.org%25252525252Fz%25252525253Fok%25252525253D1%252525252526utm_source%25252525253Dbomb&data=05&sdata=abc&reserved=0",
+    "expected": "https://example.org/z?ok=1",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_03_whatwg_backslash_confusion_keeps_feature_and_pp",
+    "input": "https://evil.example\\www.youtube.com/watch?v=dQw4w9WgXcQ&feature=keep_me&pp=keep_me",
+    "expected": "https://evil.example\\www.youtube.com/watch?v=dQw4w9WgXcQ&feature=keep_me&pp=keep_me",
+    "expect_changed": false
+  },
+  {
+    "name": "round5_04_null_byte_javascript_smuggling_blocked",
+    "input": "https://l.facebook.com/l.php?u=java%00script:alert(1)&utm_source=mail",
+    "expected": "https://l.facebook.com/l.php?u=java%00script:alert(1)",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_05_vbscript_in_safelinks_blocked",
+    "input": "https://nam10.safelinks.protection.outlook.com/?url=vbscript%3Amsgbox(1)&utm_source=phish",
+    "expected": "https://nam10.safelinks.protection.outlook.com/?url=vbscript%3Amsgbox(1)",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_06_protocol_relative_redirect_target_resolved",
+    "input": "https://l.facebook.com/l.php?u=%2F%2Fexample.org%2Fpage%3Fid%3D7%26utm_source%3Dfb&h=AT1",
+    "expected": "https://example.org/page?id=7",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_07_arbitrary_domain_url_validator_never_unwrapped",
+    "input": "https://validator.example.com/check?url=https%3A%2F%2Ftarget.example.org%2Fa",
+    "expected": "https://validator.example.com/check?url=https%3A%2F%2Ftarget.example.org%2Fa",
+    "expect_changed": false
+  },
+  {
+    "name": "round5_08_functional_returnUrl_callback_preserved",
+    "input": "https://app.example.com/auth?returnUrl=https%3A%2F%2Fportal.example.com%2Fcb&utm_source=nav",
+    "expected": "https://app.example.com/auth?returnUrl=https%3A%2F%2Fportal.example.com%2Fcb",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_10_google_ads_aclk_adurl_unwrapped",
+    "input": "https://www.googleadservices.com/pagead/aclk?sa=L&ai=DChc&gclid=Cj0Kabc&adurl=https%3A%2F%2Fstore.example.com%2Fshoes%3Fsize%3D10%26utm_source%3Dads",
+    "expected": "https://store.example.com/shoes?size=10",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_11_slack_redir_unwrapped",
+    "input": "https://slack-redir.net/link?url=https%3A%2F%2Fdocs.example.org%2Fapi%3Futm_source%3Dslack",
+    "expected": "https://docs.example.org/api",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_12_duckduckgo_l_uddg_unwrapped",
+    "input": "https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwiki.archlinux.org%2Ftitle%2FSystemd&rut=abc123",
+    "expected": "https://wiki.archlinux.org/title/Systemd",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_13_pocket_redirect_unwrapped",
+    "input": "https://getpocket.com/redirect?url=https%3A%2F%2Fblog.example.org%2Frust%3Futm_source%3Dpocket",
+    "expected": "https://blog.example.org/rust",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_14_vk_away_to_unwrapped",
+    "input": "https://vk.com/away.php?to=https%3A%2F%2Fexample.org%2Farticle%3Fid%3D9%26utm_source%3Dvk&utf=1",
+    "expected": "https://example.org/article?id=9",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_15_awin_cread_ued_unwrapped",
+    "input": "https://www.awin1.com/cread.php?awinmid=1234&awinaffid=5678&ued=https%3A%2F%2Fshop.example.co.uk%2Fitem%2F99%3Fcolor%3Dred",
+    "expected": "https://shop.example.co.uk/item/99?color=red",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_16_skimlinks_redirectingat_unwrapped",
+    "input": "https://go.redirectingat.com/?id=123X456&url=https%3A%2F%2Fstore.example.com%2Fp%3FskuId%3D55%26utm_source%3Daff",
+    "expected": "https://store.example.com/p?skuId=55",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_17_disqus_url_strips_trailing_colon_hash",
+    "input": "https://disq.us/url?url=https%3A%2F%2Fexample.net%2Fpost%3Fid%3D7%3A3f8a9c12ab&cuid=12345",
+    "expected": "https://example.net/post?id=7",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_19_discord_cdn_signed_url_atomically_preserved",
+    "input": "https://cdn.discordapp.com/attachments/1/2/pic.png?ex=67a1b2c3&is=67a06143&hm=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "expected": "https://cdn.discordapp.com/attachments/1/2/pic.png?ex=67a1b2c3&is=67a06143&hm=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "expect_changed": false
+  },
+  {
+    "name": "round5_20_imgix_signed_url_preserved",
+    "input": "https://images.example.imgix.net/photo.jpg?w=800&auto=format&s=0123456789abcdef0123456789abcdef",
+    "expected": "https://images.example.imgix.net/photo.jpg?w=800&auto=format&s=0123456789abcdef0123456789abcdef",
+    "expect_changed": false
+  },
+  {
+    "name": "round5_21_meta_fbcdn_signed_url_atomically_preserved",
+    "input": "https://scontent.xx.fbcdn.net/v/t39.30808-6/img.jpg?stp=dst-jpg_s960x960&_nc_cat=101&_nc_ht=scontent.xx.fbcdn.net&oh=00_Af1234abcd&oe=67A1B2C3",
+    "expected": "https://scontent.xx.fbcdn.net/v/t39.30808-6/img.jpg?stp=dst-jpg_s960x960&_nc_cat=101&_nc_ht=scontent.xx.fbcdn.net&oh=00_Af1234abcd&oe=67A1B2C3",
+    "expect_changed": false
+  },
+  {
+    "name": "round5_23_google_drive_resourcekey_strips_usp",
+    "input": "https://drive.google.com/file/d/1AbCdEfG/view?usp=sharing&resourcekey=0-XYZ123&utm_source=drive",
+    "expected": "https://drive.google.com/file/d/1AbCdEfG/view?resourcekey=0-XYZ123",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_24_zoom_pwd_kept_from_stripped",
+    "input": "https://us02web.zoom.us/j/1234567890?pwd=AbCdEf123456&from=addon&utm_source=cal",
+    "expected": "https://us02web.zoom.us/j/1234567890?pwd=AbCdEf123456",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_26_api_brackets_and_ref_id_preserved",
+    "input": "https://api.example.com/invoices?source_currency=USD&filters%5Bstatus%5D%5B%5D=paid&ref_id=INV-2026-8841&utm_source=portal",
+    "expected": "https://api.example.com/invoices?source_currency=USD&filters%5Bstatus%5D%5B%5D=paid&ref_id=INV-2026-8841",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_28_bestbuy_strips_loc_and_irgwc_keeps_skuId",
+    "input": "https://www.bestbuy.com/site/item/6543210.p?skuId=6543210&loc=0&irgwc=1&acampid=0&mpid=123&utm_source=aff",
+    "expected": "https://www.bestbuy.com/site/item/6543210.p?skuId=6543210",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_29_target_strips_afid_and_lnk_keeps_preselect",
+    "input": "https://www.target.com/p/product/-/A-12345678?preselect=87654321&afid=cj&lnk=sametab&clkid=123&utm_source=aff",
+    "expected": "https://www.target.com/p/product/-/A-12345678?preselect=87654321",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_30_booking_strips_aid_label_ucfs_keeps_dates",
+    "input": "https://www.booking.com/hotel/us/example.html?checkin=2026-08-01&checkout=2026-08-05&group_adults=2&sid=abc&srpvid=def&aid=304142&label=gen173nr&ucfs=1&from_sf=1",
+    "expected": "https://www.booking.com/hotel/us/example.html?checkin=2026-08-01&checkout=2026-08-05&group_adults=2",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_31_google_play_strips_pcampaignid_keeps_id_hl_gl",
+    "input": "https://play.google.com/store/apps/details?id=org.mozilla.firefox&hl=en&gl=US&referrer=utm_source%3Dblog&pcampaignid=web_share",
+    "expected": "https://play.google.com/store/apps/details?id=org.mozilla.firefox&hl=en&gl=US",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_32_steam_store_strips_snr_and_curator_clanid",
+    "input": "https://store.steampowered.com/app/620/Portal_2/?snr=1_5_9__205&curator_clanid=123456&utm_source=SteamDB",
+    "expected": "https://store.steampowered.com/app/620/Portal_2/",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_35_pinterest_strips_invite_code_and_sfo",
+    "input": "https://www.pinterest.com/pin/1234567890/?sender=98765&epik=dj0yJnU9abc&invite_code=deadbeef1234&sfo=1",
+    "expected": "https://www.pinterest.com/pin/1234567890/",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_36_google_maps_preserves_coords_strips_entry_g_ep",
+    "input": "https://www.google.com/maps/place/Tokyo/@35.6762,139.6503,12z/data=!4m2!3m1?entry=ttu&g_ep=EgoyMDI1",
+    "expected": "https://www.google.com/maps/place/Tokyo/@35.6762,139.6503,12z/data=!4m2!3m1",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_37_stackoverflow_strips_sharer_user_id",
+    "input": "https://stackoverflow.com/a/123456/9876543?utm_source=share",
+    "expected": "https://stackoverflow.com/a/123456",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_38_substack_open_strips_isFreemail",
+    "input": "https://open.substack.com/pub/example/p/deep-dive?r=2a9x4f&utm_source=substack&showWelcomeOnShare=true&triedRedirect=true&isFreemail=true",
+    "expected": "https://open.substack.com/pub/example/p/deep-dive",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_40_mid_value_equals_expr_preserved",
+    "input": "https://example.com/calc?expr=a=b=c&sig=abc123==&utm_source=x",
+    "expected": "https://example.com/calc?expr=a=b=c&sig=abc123==",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_42_semicolon_cgi_query_cleaned",
+    "input": "https://example.com/cgi?id=42;utm_source=mail;tab=info",
+    "expected": "https://example.com/cgi?id=42;tab=info",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_44_dangling_empty_hash_removed",
+    "input": "https://example.com/page?utm_source=x#",
+    "expected": "https://example.com/page",
+    "expect_changed": true
+  },
+  {
+    "name": "round5_49_unescaped_spaces_and_pipes_cleaned",
+    "input": "https://example.com/search|v2?q=hello world&utm_campaign=test",
+    "expected": "https://example.com/search|v2?q=hello%20world",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_06_rakuten_linksynergy_murl_unwraps",
+    "input": "https://click.linksynergy.com/deeplink?id=abc123&mid=44583&murl=https%3A%2F%2Fwww.nike.com%2Ft%2Fpegasus-41%3Fcolor%3Dblack",
+    "expected": "https://www.nike.com/t/pegasus-41?color=black",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_07_cj_affiliate_type_dlg_and_cjevent",
+    "input": "https://www.anrdoezrs.net/links/123456/type/dlg/https://www.newegg.com/p/N82E16814123456?cjevent=abcd1234ef56",
+    "expected": "https://www.newegg.com/p/N82E16814123456",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_10_googlevideo_sig_expire_preserved_intact",
+    "input": "https://rr1---sn-4g5e6nsz.googlevideo.com/videoplayback?expire=1735689600&ei=abcDEF123&ip=203.0.113.5&source=youtube&sig=deadbeefcafe1234",
+    "expected": "https://rr1---sn-4g5e6nsz.googlevideo.com/videoplayback?expire=1735689600&ei=abcDEF123&ip=203.0.113.5&source=youtube&sig=deadbeefcafe1234",
+    "expect_changed": false
+  },
+  {
+    "name": "round6_14_grafana_var_host_preserved",
+    "input": "https://grafana.example.com/d/prod123/overview?orgId=1&var-host=web-01&from=now-6h&to=now&utm_source=slack",
+    "expected": "https://grafana.example.com/d/prod123/overview?orgId=1&var-host=web-01&from=now-6h&to=now",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_15_netflix_keeps_clip_strips_s_trg_trkid_tctx",
+    "input": "https://www.netflix.com/title/80057281?clip=81234567&s=a&trkid=12345&trg=cp&tctx=CgA8123",
+    "expected": "https://www.netflix.com/title/80057281?clip=81234567",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_16_linkedin_jobs_strips_ebp_refid_lipi",
+    "input": "https://www.linkedin.com/jobs/view/3987654321/?eBP=CwAAAGabc&refId=xyz&trackingId=def&trk=public_jobs&lipi=urn%3Ali%3Apage%3Ad_flagship3%3B123",
+    "expected": "https://www.linkedin.com/jobs/view/3987654321/",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_17_notion_strips_pvs",
+    "input": "https://workspace.notion.site/Project-Roadmap-1234567890abcdef?pvs=4&utm_source=copy",
+    "expected": "https://workspace.notion.site/Project-Roadmap-1234567890abcdef",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_19_whatsapp_keeps_text_strips_app_absent",
+    "input": "https://wa.me/15551234567?text=Hello%20there&app_absent=0&utm_source=web&fbclid=IwAR0x",
+    "expected": "https://wa.me/15551234567?text=Hello%20there",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_20_udemy_preserves_couponcode_strips_affiliates",
+    "input": "https://www.udemy.com/course/rust-systems/?couponCode=FREE2026&utm_source=ad&utm_medium=cpc&utm_campaign=spring&utm_content=hero&utm_term=rust&aff_id=99",
+    "expected": "https://www.udemy.com/course/rust-systems/?couponCode=FREE2026",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_21_zomato_strips_zsource_share_sheet",
+    "input": "https://www.zomato.com/hyderabad/paradise-biryani/order?zsource=share_sheet&utm_source=share&utm_medium=android",
+    "expected": "https://www.zomato.com/hyderabad/paradise-biryani/order",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_22_nytimes_gift_keeps_unlocked_strips_smid",
+    "input": "https://www.nytimes.com/2026/01/01/tech/ai.html?unlocked_article_code=1.abc.def&smid=url-share&utm_source=copy",
+    "expected": "https://www.nytimes.com/2026/01/01/tech/ai.html?unlocked_article_code=1.abc.def",
+    "expect_changed": true
+  },
+  {
+    "name": "round6_30_raw_spaces_brackets_pipes_tolerant",
+    "input": "https://example.org/search?q=doc. [Final]|2026&utm_campaign=test&fbclid=IwAR0abc",
+    "expected": "https://example.org/search?q=doc.%20[Final]|2026",
+    "expect_changed": true
+  }
+]

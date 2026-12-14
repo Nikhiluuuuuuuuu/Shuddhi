@@ -1,0 +1,34 @@
+name: URL Accuracy / Tracker Report
+description: Report a missed tracking parameter, un-unwrapped redirect, or broken link (false positive)
+title: "[URL]: "
+labels: ["url-accuracy"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Issue Category
+      options:
+        - Broken link / False positive (functional parameter removed)
+        - Missed tracking parameter
+        - Missed redirect wrapper / shortlink
+    validations:
+      required: true
+  - type: input
+    id: input_url
+    attributes:
+      label: Input URL (sanitize any personal secrets before pasting!)
+      placeholder: "https://example.com/path?param=value"
+    validations:
+      required: true
+  - type: input
+    id: expected_url
+    attributes:
+      label: Expected Cleaned URL
+      placeholder: "https://example.com/path"
+    validations:
+      required: true
+  - type: textarea
+    id: explain_output
+    attributes:
+      label: "Output of `shuddhi explain <url>`"
+      render: shell

@@ -1,0 +1,13 @@
+[Unit]
+Description=Shuddhi Clipboard Privacy Tray
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/shuddhi daemon
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

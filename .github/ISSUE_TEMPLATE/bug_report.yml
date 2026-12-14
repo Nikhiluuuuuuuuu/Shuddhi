@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a crash, tray/clipboard issue, or unexpected behavior
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Shuddhi Version
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System & Architecture
+      options:
+        - Windows (x64)
+        - Windows (ARM64)
+        - macOS (Apple Silicon arm64)
+        - macOS (Intel x64)
+        - Linux X11 (x64)
+        - Linux X11 (ARM64)
+        - Linux Wayland (x64)
+        - Linux Wayland (ARM64)
+        - Linux Headless / Server
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: status_output
+    attributes:
+      label: "`shuddhi status` output (if applicable)"
+      render: shell

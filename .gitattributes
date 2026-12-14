@@ -1,0 +1,17 @@
+* text=auto
+*.rs text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.sh text eol=lf
+*.desktop text eol=lf
+*.service text eol=lf
+*.plist text eol=lf
+*.ps1 text eol=crlf
+*.nsi text eol=crlf
+*.ico binary
+*.png binary
+*.rgba binary

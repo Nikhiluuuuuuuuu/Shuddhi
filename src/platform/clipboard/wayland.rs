@@ -175,7 +175,7 @@ mod linux_impl {
         pub fn write_selection_text_and_html(text: &str, html: Option<&str>) -> Result<()> {
             // Wayland selection requires serving `data_source.send(mime, fd)` while owning selection.
             // Spawn a dedicated lightweight source-owner thread that serves requests until cancelled.
-            let mut conn = WaylandDataConn::connect()?;
+            let conn = WaylandDataConn::connect()?;
             conn.publish_selection(text.to_owned(), html.map(str::to_owned))
         }
     }
@@ -768,7 +768,7 @@ mod linux_impl {
                     && hdr.cmsg_len >= hdr_sz + 4
                 {
                     let fd_bytes = &cmsg_buf[offset + hdr_sz..offset + hdr_sz + 4];
-                    let fd = i32::from_ne_bytes(fd_bytes.try_into().unwrap_or([-1; 4]));
+                    let fd = i32::from_ne_bytes(fd_bytes.try_into().unwrap_or([0xff; 4]));
                     if fd >= 0 {
                         fds_out.push(fd);
                     }

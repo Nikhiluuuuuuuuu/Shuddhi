@@ -37,7 +37,8 @@ fn daemon_processor_cleans_clipboard_notifies_once_and_prevents_self_write_loop(
         false,
         false,
         None,
-    );
+    )
+    .with_foreground_probe(|| None);
 
     // Pass 1: cleans URL, writes back to clipboard, sends 1 notification
     let first = processor.process_once().unwrap().expect("processed URL");
@@ -118,7 +119,8 @@ fn daemon_hot_reloads_undo_override_from_disk_before_reprocessing() {
         false,
         false,
         None,
-    );
+    )
+    .with_foreground_probe(|| None);
 
     // Simulate external `shuddhi undo` writing a UserUndoOverride to disk & restoring clipboard.
     thread::sleep(Duration::from_millis(20));
@@ -204,7 +206,8 @@ fn daemon_async_clean_probe_refines_borderline_url_and_learns_permanently() {
         true,
         true,
         None,
-    );
+    )
+    .with_foreground_probe(|| None);
 
     // Fast pass preserves borderline param immediately while queuing async Clean-Probe
     let fast = processor.process_once().unwrap().unwrap();
@@ -264,7 +267,8 @@ fn daemon_pause_and_undo_preserve_user_clipboard_without_loops() {
         false,
         false,
         None,
-    );
+    )
+    .with_foreground_probe(|| None);
 
     let cleaned = processor.process_once().unwrap().expect("cleaned redirect");
     assert!(cleaned.changed);
@@ -320,7 +324,8 @@ fn recopying_raw_url_within_30s_records_negative_prior_across_etld_subdomains() 
         false,
         false,
         None,
-    );
+    )
+    .with_foreground_probe(|| None);
 
     // 1. Initial copy cleans `utm_source`.
     let first = processor.process_once().unwrap().unwrap();
@@ -366,7 +371,8 @@ fn password_manager_concealed_clipboard_is_skipped_and_rich_html_links_are_clean
         false,
         false,
         None,
-    );
+    )
+    .with_foreground_probe(|| None);
 
     // 1. Sensitive password manager clipboard item MUST be ignored cleanly.
     assert!(processor.process_once().unwrap().is_none());

@@ -40,7 +40,8 @@ impl ClipboardWatcherGuard {
 /// Wayland sessions when available, and X11 `XFixes` elsewhere.
 pub fn spawn_clipboard_watcher(tx: Sender<()>) -> Result<ClipboardWatcherGuard> {
     #[cfg(target_os = "linux")]
-    if let Some(wayland_handle) = crate::platform::clipboard::wayland::try_spawn_watcher(tx.clone())
+    if let Some(wayland_handle) =
+        crate::platform::clipboard::wayland::try_spawn_wayland_watcher(tx.clone())
     {
         return Ok(ClipboardWatcherGuard::Wayland(wayland_handle));
     }

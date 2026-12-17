@@ -13,6 +13,7 @@ pub struct GlobalHotkeyGuard {
 }
 
 impl GlobalHotkeyGuard {
+    #[allow(unused_mut)]
     pub fn stop(mut self) {
         #[cfg(target_os = "windows")]
         {

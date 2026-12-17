@@ -184,7 +184,7 @@ mod linux_broker {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use crate::core::error::Result;
+    use crate::core::error::{Result, ShuddhiError};
 
     const DESKTOP_NAME: &str = "shuddhi-link-broker.desktop";
 

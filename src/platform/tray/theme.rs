@@ -54,13 +54,19 @@ impl TrayUiTheme {
     pub fn detect_current_os() -> Self {
         let language = detect_design_language();
         let appearance = detect_appearance();
-        let mut theme = Self::for_platform(language, appearance);
         #[cfg(target_os = "windows")]
-        if let Some(win_accent) = read_windows_accent_rgb(appearance) {
-            theme.accent = win_accent;
-            theme.accent_text = contrasting_text_for_rgb(win_accent);
+        {
+            let mut theme = Self::for_platform(language, appearance);
+            if let Some(win_accent) = read_windows_accent_rgb(appearance) {
+                theme.accent = win_accent;
+                theme.accent_text = contrasting_text_for_rgb(win_accent);
+            }
+            theme
         }
-        theme
+        #[cfg(not(target_os = "windows"))]
+        {
+            Self::for_platform(language, appearance)
+        }
     }
 
     /// Returns deterministic design-language tokens for any `(OsDesignLanguage, ThemeAppearance)` pair.

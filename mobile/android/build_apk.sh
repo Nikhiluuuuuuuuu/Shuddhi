@@ -37,9 +37,12 @@ export AR_x86_64_linux_android="$TOOLCHAIN_BIN/llvm-ar"
 export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$TOOLCHAIN_BIN/x86_64-linux-android26-clang"
 
 cd "$REPO_ROOT"
+cargo build --release --locked -p shuddhi-ffi
 cargo build --release --locked -p shuddhi-ffi --target aarch64-linux-android
 cargo build --release --locked -p shuddhi-ffi --target armv7-linux-androideabi
 cargo build --release --locked -p shuddhi-ffi --target x86_64-linux-android
+
+HOST_FFI_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/target}/release"
 
 JNI_DIR="$ANDROID_DIR/app/src/main/jniLibs"
 rm -rf "$JNI_DIR"
@@ -59,7 +62,7 @@ cargo run --manifest-path tools/uniffi-bindgen/Cargo.toml --release -- generate 
 cd "$ANDROID_DIR"
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
-gradle --no-daemon testDebugUnitTest -PshuddhiVersion="$VERSION"
+gradle --no-daemon testDebugUnitTest -PshuddhiVersion="$VERSION" -PshuddhiHostFfiDir="$HOST_FFI_DIR"
 gradle --no-daemon assembleRelease -PshuddhiVersion="$VERSION"
 
 APK_OUT="$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk"

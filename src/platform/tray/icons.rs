@@ -28,7 +28,7 @@ pub fn build_tray_icon_state(paused: bool, probing: bool) -> Result<Icon> {
 
     #[cfg(target_os = "macos")]
     {
-        for chunk in rgba.chunks_exact_mut(4) {
+        for chunk in rgba.as_chunks_mut::<4>().0 {
             let alpha = chunk[3];
             chunk[0] = 0;
             chunk[1] = 0;
@@ -40,7 +40,7 @@ pub fn build_tray_icon_state(paused: bool, probing: bool) -> Result<Icon> {
     }
 
     if !paused && probing {
-        for (idx, chunk) in rgba.chunks_exact_mut(4).enumerate() {
+        for (idx, chunk) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let x = (idx as u32) % TRAY_ICON_SIZE;
             let y = (idx as u32) / TRAY_ICON_SIZE;
             let dx = x as f32 - 15.5;

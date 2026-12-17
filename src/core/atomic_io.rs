@@ -43,22 +43,22 @@ pub fn write_atomic_with_backup(target: &Path, bytes: &[u8]) -> Result<()> {
     }
 
     // Preserve the previous known-good state in a `.bak` sibling before replacing `target`.
-    if target.is_file() {
-        if let Ok(existing) = fs::read(target) {
-            let bak_tmp = sibling_path(target, "bak.tmp");
-            let bak_path = sibling_path(target, "bak");
-            if let Ok(mut bak_file) = OpenOptions::new()
-                .create(true)
-                .write(true)
-                .truncate(true)
-                .open(&bak_tmp)
-            {
-                if bak_file.write_all(&existing).is_ok() && bak_file.sync_all().is_ok() {
-                    drop(bak_file);
-                    let _ = fs::rename(&bak_tmp, &bak_path);
-                } else {
-                    let _ = fs::remove_file(&bak_tmp);
-                }
+    if target.is_file()
+        && let Ok(existing) = fs::read(target)
+    {
+        let bak_tmp = sibling_path(target, "bak.tmp");
+        let bak_path = sibling_path(target, "bak");
+        if let Ok(mut bak_file) = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&bak_tmp)
+        {
+            if bak_file.write_all(&existing).is_ok() && bak_file.sync_all().is_ok() {
+                drop(bak_file);
+                let _ = fs::rename(&bak_tmp, &bak_path);
+            } else {
+                let _ = fs::remove_file(&bak_tmp);
             }
         }
     }
@@ -104,12 +104,11 @@ where
     };
 
     let bak_path = sibling_path(target, "bak");
-    if bak_path.is_file() {
-        if let Ok(raw_bak) = fs::read_to_string(&bak_path) {
-            if let Ok(parsed_bak) = parse(&raw_bak) {
-                return Ok(parsed_bak);
-            }
-        }
+    if bak_path.is_file()
+        && let Ok(raw_bak) = fs::read_to_string(&bak_path)
+        && let Ok(parsed_bak) = parse(&raw_bak)
+    {
+        return Ok(parsed_bak);
     }
 
     Err(primary_err)

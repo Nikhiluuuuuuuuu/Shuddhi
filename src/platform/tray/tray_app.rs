@@ -307,25 +307,25 @@ pub fn run_tray_event_loop(
 
         match event {
             Event::NewEvents(StartCause::Init) => {
-                if tray_icon.is_none() {
-                    if let Some(menu) = tray_menu_opt.take() {
-                        let builder = TrayIconBuilder::new()
-                            .with_id("shuddhi.tray")
-                            .with_menu(Box::new(menu))
-                            .with_tooltip("Shuddhi — Active")
-                            .with_icon(active_icon.clone())
-                            .with_icon_as_template(cfg!(target_os = "macos"))
-                            .with_temp_dir_path(&tray_temp_dir);
+                if tray_icon.is_none()
+                    && let Some(menu) = tray_menu_opt.take()
+                {
+                    let builder = TrayIconBuilder::new()
+                        .with_id("shuddhi.tray")
+                        .with_menu(Box::new(menu))
+                        .with_tooltip("Shuddhi — Active")
+                        .with_icon(active_icon.clone())
+                        .with_icon_as_template(cfg!(target_os = "macos"))
+                        .with_temp_dir_path(&tray_temp_dir);
 
-                        match builder.build() {
-                            Ok(built) => {
-                                tray_icon = Some(built);
-                            }
-                            Err(err) => {
-                                build_error = Some(err.to_string());
-                                let _ = cmd_tx.send(TrayCommand::Quit);
-                                *control_flow = ControlFlow::Exit;
-                            }
+                    match builder.build() {
+                        Ok(built) => {
+                            tray_icon = Some(built);
+                        }
+                        Err(err) => {
+                            build_error = Some(err.to_string());
+                            let _ = cmd_tx.send(TrayCommand::Quit);
+                            *control_flow = ControlFlow::Exit;
                         }
                     }
                 }

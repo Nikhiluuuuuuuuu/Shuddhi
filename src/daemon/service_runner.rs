@@ -90,11 +90,11 @@ impl DaemonLog {
         if let Some(parent) = self.path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        if let Ok(meta) = fs::metadata(&self.path) {
-            if meta.len() > 512 * 1024 {
-                let backup = self.path.with_extension("log.prev");
-                let _ = fs::rename(&self.path, backup);
-            }
+        if let Ok(meta) = fs::metadata(&self.path)
+            && meta.len() > 512 * 1024
+        {
+            let backup = self.path.with_extension("log.prev");
+            let _ = fs::rename(&self.path, backup);
         }
         if let Ok(mut file) = OpenOptions::new()
             .create(true)
@@ -314,10 +314,10 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
                         "Auto-paused clipboard cleaning while focused app is '{app}'"
                     ));
                 }
-            } else if self.last_app_paused.is_some() {
-                if let Some(ref log) = self.log {
-                    log.info("Resumed clipboard cleaning after leaving paused app.");
-                }
+            } else if self.last_app_paused.is_some()
+                && let Some(ref log) = self.log
+            {
+                log.info("Resumed clipboard cleaning after leaving paused app.");
             }
             self.last_app_paused = next_paused.clone();
             if let Some(bridge) = self.tray_bridge.lock().ok().and_then(|g| g.clone()) {
@@ -401,20 +401,19 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
             ClipboardDigest::from_parts(&current, snapshot.html.as_deref(), snapshot.sequence);
 
         // Prevent infinite loop from Shuddhi's own clipboard writes via monotonic sequence + content digest.
-        if let Some(written) = self.last_written.lock().ok().and_then(|g| *g) {
-            if written.matches_content(current_digest)
+        if let Some(written) = self.last_written.lock().ok().and_then(|g| *g)
+            && (written.matches_content(current_digest)
                 || (written.sequence.is_some()
                     && written.sequence == current_digest.sequence
-                    && written.text_hash == current_digest.text_hash)
-            {
-                self.last_observed = Some(current_digest);
-                return Ok(None);
-            }
+                    && written.text_hash == current_digest.text_hash))
+        {
+            self.last_observed = Some(current_digest);
+            return Ok(None);
         }
-        if let Some(observed) = self.last_observed {
-            if observed.matches_content(current_digest) {
-                return Ok(None);
-            }
+        if let Some(observed) = self.last_observed
+            && observed.matches_content(current_digest)
+        {
+            return Ok(None);
         }
         self.last_observed = Some(current_digest);
 
@@ -430,19 +429,19 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
             .ok()
             .and_then(|h| h.find_recent_original(&current, 30).cloned())
         {
-            if !rec.removed_keys.is_empty() {
-                if let Ok(mut cache) = self.engine.cache.write() {
-                    for key in &rec.removed_keys {
-                        cache.record(
-                            &rec.primary_host,
-                            key,
-                            LearnedVerdict::Functional,
-                            LearnedSource::UserUndoOverride,
-                            1.0,
-                        );
-                    }
-                    let _ = cache.save();
+            if !rec.removed_keys.is_empty()
+                && let Ok(mut cache) = self.engine.cache.write()
+            {
+                for key in &rec.removed_keys {
+                    cache.record(
+                        &rec.primary_host,
+                        key,
+                        LearnedVerdict::Functional,
+                        LearnedSource::UserUndoOverride,
+                        1.0,
+                    );
                 }
+                let _ = cache.save();
             }
             if self.engine.config.notification_policy != NotificationPolicy::Silent {
                 let host = if rec.primary_host.is_empty() {
@@ -538,18 +537,18 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
         };
 
         // Enqueue borderline/shortlink items for asynchronous Clean-Probe canonical verification.
-        if self.engine.config.privacy_mode == PrivacyMode::BalancedHybrid {
-            if let Some(ref tx) = self.probe_tx {
-                for report in &outcome.reports {
-                    let is_short = Url::parse(&report.cleaned_url)
-                        .map(|u| is_probable_shortlink(&u))
-                        .unwrap_or(false);
-                    if !report.pending_probe_candidates.is_empty() || is_short {
-                        let _ = tx.try_send(ProbeJob {
-                            expected_clipboard_text: active_text.clone(),
-                            report: report.clone(),
-                        });
-                    }
+        if self.engine.config.privacy_mode == PrivacyMode::BalancedHybrid
+            && let Some(ref tx) = self.probe_tx
+        {
+            for report in &outcome.reports {
+                let is_short = Url::parse(&report.cleaned_url)
+                    .map(|u| is_probable_shortlink(&u))
+                    .unwrap_or(false);
+                if !report.pending_probe_candidates.is_empty() || is_short {
+                    let _ = tx.try_send(ProbeJob {
+                        expected_clipboard_text: active_text.clone(),
+                        report: report.clone(),
+                    });
                 }
             }
         }
@@ -580,10 +579,10 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
                 primary_host,
                 removed_keys,
             );
-            if let Err(err) = history.save() {
-                if let Some(ref log) = self.log {
-                    log.warn(&format!("Failed to persist undo history: {err}"));
-                }
+            if let Err(err) = history.save()
+                && let Some(ref log) = self.log
+            {
+                log.warn(&format!("Failed to persist undo history: {err}"));
             }
         }
     }
@@ -624,10 +623,10 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
             return;
         }
         let payload = format_cleaned_notification(outcome);
-        if let Err(err) = self.notifier.notify(&payload) {
-            if let Some(ref log) = self.log {
-                log.warn(&format!("Notification dispatch skipped/failed: {err}"));
-            }
+        if let Err(err) = self.notifier.notify(&payload)
+            && let Some(ref log) = self.log
+        {
+            log.warn(&format!("Notification dispatch skipped/failed: {err}"));
         }
     }
 
@@ -907,14 +906,14 @@ fn seed_initial_digest<N: Notifier + 'static>(
     clipboard: &Arc<SystemClipboard>,
     processor: &mut ClipboardProcessor<SystemClipboard, N>,
 ) {
-    if let Ok(snap) = clipboard.read_snapshot() {
-        if let Some(ref initial) = snap.text {
-            processor.last_observed = Some(ClipboardDigest::from_parts(
-                initial,
-                snap.html.as_deref(),
-                snap.sequence,
-            ));
-        }
+    if let Ok(snap) = clipboard.read_snapshot()
+        && let Some(ref initial) = snap.text
+    {
+        processor.last_observed = Some(ClipboardDigest::from_parts(
+            initial,
+            snap.html.as_deref(),
+            snap.sequence,
+        ));
     }
 }
 
@@ -929,10 +928,10 @@ fn run_headless_loop<C: ClipboardBackend + 'static, N: Notifier + 'static>(
             log.info("Stop signal received; shutting down cleanly.");
             break;
         }
-        if lock.take_undo_request() {
-            if let Err(err) = processor.undo_last() {
-                log.warn(&format!("External undo failed: {err}"));
-            }
+        if lock.take_undo_request()
+            && let Err(err) = processor.undo_last()
+        {
+            log.warn(&format!("External undo failed: {err}"));
         }
         match clip_rx.recv_timeout(Duration::from_millis(350)) {
             Ok(()) => {

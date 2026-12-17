@@ -122,12 +122,13 @@ pub fn scan_http_urls(text: &str) -> Vec<UrlSpan> {
 
         if end > i + scheme_len {
             let candidate = &text[i..end];
-            if let Ok(parsed) = Url::parse(candidate) {
-                if matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_some() {
-                    spans.push(UrlSpan { start: i, end });
-                    i = end;
-                    continue;
-                }
+            if let Ok(parsed) = Url::parse(candidate)
+                && matches!(parsed.scheme(), "http" | "https")
+                && parsed.host_str().is_some()
+            {
+                spans.push(UrlSpan { start: i, end });
+                i = end;
+                continue;
             }
         }
 

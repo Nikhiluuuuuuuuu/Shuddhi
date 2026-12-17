@@ -213,12 +213,11 @@ fn interaction_term_lower(
     }
 
     // Factor-Graph Prefix-Family Edge Propagation: shares a 3-char stem (`guc*`, etc.) with an active tracker.
-    if fv.functional_root_score < 0.05 {
-        if let Some(stem) = fv.prefix_stem3 {
-            if ctx.active_tracking_stems.contains(&stem) {
-                delta += 3.45;
-            }
-        }
+    if fv.functional_root_score < 0.05
+        && let Some(stem) = fv.prefix_stem3
+        && ctx.active_tracking_stems.contains(&stem)
+    {
+        delta += 3.45;
     }
 
     // Unreadable vowel-less compact acronyms (`dlsi`, `s_r`) when strongly backed by tracking siblings

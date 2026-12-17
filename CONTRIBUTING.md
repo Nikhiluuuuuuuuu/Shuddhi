@@ -4,7 +4,7 @@ Thank you for helping make web links cleaner and more private for everyone.
 
 ## Development Prerequisites
 
-- **Rust 1.85+** (`rustup toolchain install stable`)
+- **Rust 1.88+** (`rustup toolchain install stable`)
 - Platform desktop development headers on Linux (`ubuntu-latest` / Debian):
   ```bash
   sudo apt-get install -y libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev pkg-config libssl-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev

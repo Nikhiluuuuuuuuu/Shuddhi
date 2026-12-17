@@ -17,10 +17,10 @@ pub fn normalize_host_ascii(host: &str) -> String {
     if trimmed.is_empty() {
         return String::new();
     }
-    if trimmed.starts_with('[') {
-        if let Some(end_bracket) = trimmed.find(']') {
-            return trimmed[1..end_bracket].to_ascii_lowercase();
-        }
+    if trimmed.starts_with('[')
+        && let Some(end_bracket) = trimmed.find(']')
+    {
+        return trimmed[1..end_bracket].to_ascii_lowercase();
     }
     if let Ok(ip) = trimmed.parse::<IpAddr>() {
         return ip.to_string();

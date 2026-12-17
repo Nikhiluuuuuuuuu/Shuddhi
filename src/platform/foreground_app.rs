@@ -211,38 +211,28 @@ mod linux_impl {
 
     pub fn foreground_app_name() -> Option<String> {
         // Fast X11 `_NET_ACTIVE_WINDOW` -> `_NET_WM_PID` -> `/proc/<pid>/comm` check without external deps when X11 is active.
-        if std::env::var_os("DISPLAY").is_some() {
-            if let Ok(out) = Command::new("xprop")
-                .args(["-root", "_NET_ACTIVE_WINDOW"])
-                .output()
-            {
-                let text = String::from_utf8_lossy(&out.stdout);
-                if let Some(win_id) = text.split_whitespace().last() {
-                    if win_id.starts_with("0x") && win_id != "0x0" {
-                        if let Ok(pid_out) = Command::new("xprop")
-                            .args(["-id", win_id, "_NET_WM_PID"])
-                            .output()
-                        {
-                            let pid_text = String::from_utf8_lossy(&pid_out.stdout);
-                            if let Some(pid_str) = pid_text.split('=').nth(1) {
-                                let pid = pid_str.trim();
-                                if pid.bytes().all(|b| b.is_ascii_digit()) && !pid.is_empty() {
-                                    if let Ok(comm) =
-                                        fs::read_to_string(format!("/proc/{pid}/comm"))
-                                    {
-                                        let trimmed = comm.trim();
-                                        if !trimmed.is_empty() {
-                                            return Some(trimmed.to_owned());
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        std::env::var_os("DISPLAY")?;
+        let out = Command::new("xprop")
+            .args(["-root", "_NET_ACTIVE_WINDOW"])
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let win_id = text
+            .split_whitespace()
+            .last()
+            .filter(|id| id.starts_with("0x") && *id != "0x0")?;
+        let pid_out = Command::new("xprop")
+            .args(["-id", win_id, "_NET_WM_PID"])
+            .output()
+            .ok()?;
+        let pid_text = String::from_utf8_lossy(&pid_out.stdout);
+        let pid = pid_text.split('=').nth(1)?.trim();
+        if pid.is_empty() || !pid.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
         }
-        None
+        let comm = fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
+        let trimmed = comm.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
     }
 }
 

@@ -80,12 +80,11 @@ pub fn extract_samples_from_corpus(pairs: &[(String, String)]) -> Vec<Calibrated
             .count();
         let mut active_stems = Vec::new();
         for m in &morphs {
-            if m.has_strong_tracking_grammar {
-                if let Some(st) = m.prefix_stem3 {
-                    if !active_stems.contains(&st) {
-                        active_stems.push(st);
-                    }
-                }
+            if m.has_strong_tracking_grammar
+                && let Some(st) = m.prefix_stem3
+                && !active_stems.contains(&st)
+            {
+                active_stems.push(st);
             }
         }
 

@@ -34,10 +34,10 @@ impl InstanceLockGuard {
         let stop_path = stop_signal_path(data_dir);
         let undo_path = undo_signal_path(data_dir);
 
-        if let Some(existing_pid) = read_running_pid(data_dir) {
-            if existing_pid != std::process::id() {
-                return Err(ShuddhiError::DaemonAlreadyRunning(existing_pid));
-            }
+        if let Some(existing_pid) = read_running_pid(data_dir)
+            && existing_pid != std::process::id()
+        {
+            return Err(ShuddhiError::DaemonAlreadyRunning(existing_pid));
         }
 
         // Clear any stale stop/undo sentinels left behind by a prior shutdown.

@@ -100,14 +100,14 @@ impl ClipboardBackend for SystemClipboard {
             let ctx = ClipboardContext::new()
                 .map_err(|e| ShuddhiError::ClipboardUnavailable(e.to_string()))?;
 
-            if let Ok(formats) = ctx.available_formats() {
-                if should_skip_clipboard_item(&formats, |fmt| ctx.get_buffer(fmt).ok()) {
-                    return Ok(ClipboardSnapshot {
-                        skipped_sensitive: true,
-                        sequence: self.sequence_number(),
-                        ..Default::default()
-                    });
-                }
+            if let Ok(formats) = ctx.available_formats()
+                && should_skip_clipboard_item(&formats, |fmt| ctx.get_buffer(fmt).ok())
+            {
+                return Ok(ClipboardSnapshot {
+                    skipped_sensitive: true,
+                    sequence: self.sequence_number(),
+                    ..Default::default()
+                });
             }
 
             let html = if ctx.has(ContentFormat::Html) {

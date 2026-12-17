@@ -327,11 +327,11 @@ mod linux_impl {
                     1 if payload.len() >= 4 => {
                         let offer_id =
                             u32::from_ne_bytes(payload[0..4].try_into().unwrap_or([0; 4]));
-                        if let Some(prev) = self.current_selection_offer.take() {
-                            if prev != offer_id {
-                                let _ = send_msg(&mut self.stream, prev, OFFER_DESTROY, &[]);
-                                self.offers.remove(&prev);
-                            }
+                        if let Some(prev) = self.current_selection_offer.take()
+                            && prev != offer_id
+                        {
+                            let _ = send_msg(&mut self.stream, prev, OFFER_DESTROY, &[]);
+                            self.offers.remove(&prev);
                         }
                         self.current_selection_offer =
                             if offer_id == 0 { None } else { Some(offer_id) };
@@ -340,10 +340,10 @@ mod linux_impl {
                 }
             } else if let Some(mimes) = self.offers.get_mut(&obj) {
                 // data_offer.offer(mime_type: string)
-                if opcode == 0 {
-                    if let Some(mime) = read_wl_string(payload, 0).map(|(s, _)| s) {
-                        mimes.push(mime);
-                    }
+                if opcode == 0
+                    && let Some(mime) = read_wl_string(payload, 0).map(|(s, _)| s)
+                {
+                    mimes.push(mime);
                 }
             }
         }
@@ -476,13 +476,13 @@ mod linux_impl {
             }
             if obj == 2 && opcode == 0 && payload.len() >= 8 {
                 let name = u32::from_ne_bytes(payload[0..4].try_into().unwrap_or([0; 4]));
-                if let Some((iface, next_off)) = read_wl_string(&payload, 4) {
-                    if next_off + 4 <= payload.len() {
-                        let ver = u32::from_ne_bytes(
-                            payload[next_off..next_off + 4].try_into().unwrap_or([0; 4]),
-                        );
-                        globals.insert(iface, (name, ver));
-                    }
+                if let Some((iface, next_off)) = read_wl_string(&payload, 4)
+                    && next_off + 4 <= payload.len()
+                {
+                    let ver = u32::from_ne_bytes(
+                        payload[next_off..next_off + 4].try_into().unwrap_or([0; 4]),
+                    );
+                    globals.insert(iface, (name, ver));
                 }
             }
         }

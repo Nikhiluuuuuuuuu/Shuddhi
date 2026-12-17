@@ -211,12 +211,11 @@ fn cmd_status(data_dir_override: Option<&Path>) -> Result<()> {
 
 fn cmd_install(data_dir_override: Option<&Path>, no_start: bool, add_to_path: bool) -> Result<()> {
     let shuddhi_exe = resolve_shuddhi_exe()?;
-    if add_to_path {
-        if let Some(dir) = shuddhi_exe.parent() {
-            if add_bin_dir_to_path(dir)? {
-                println!("Added {} to User PATH.", dir.display());
-            }
-        }
+    if add_to_path
+        && let Some(dir) = shuddhi_exe.parent()
+        && add_bin_dir_to_path(dir)?
+    {
+        println!("Added {} to User PATH.", dir.display());
     }
     let msg = install_autostart(&shuddhi_exe)?;
     println!("{msg}");
@@ -230,14 +229,12 @@ fn cmd_uninstall(data_dir_override: Option<&Path>, remove_from_path: bool) -> Re
     cmd_stop(data_dir_override)?;
     let msg = uninstall_autostart()?;
     println!("{msg}");
-    if remove_from_path {
-        if let Ok(shuddhi_exe) = resolve_shuddhi_exe() {
-            if let Some(dir) = shuddhi_exe.parent() {
-                if remove_bin_dir_from_path(dir)? {
-                    println!("Removed {} from User PATH.", dir.display());
-                }
-            }
-        }
+    if remove_from_path
+        && let Ok(shuddhi_exe) = resolve_shuddhi_exe()
+        && let Some(dir) = shuddhi_exe.parent()
+        && remove_bin_dir_from_path(dir)?
+    {
+        println!("Removed {} from User PATH.", dir.display());
     }
     Ok(())
 }
@@ -522,10 +519,10 @@ fn cmd_pack(data_dir_override: Option<&Path>, action: PackAction) -> Result<()> 
             let rules = parse_external_rules(&raw, format.into())?;
             let seed = RuntimeConfig::parse_hex_32(&signing_seed_hex, "signing_seed_hex")?;
             let packed = RulePack::compile_signed_bytes(&rules, &seed)?;
-            if let Some(parent) = out.parent() {
-                if !parent.as_os_str().is_empty() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
+            if let Some(parent) = out.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                let _ = std::fs::create_dir_all(parent);
             }
             std::fs::write(&out, &packed).map_err(|source| ShuddhiError::StorageIo {
                 path: out.display().to_string(),

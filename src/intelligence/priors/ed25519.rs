@@ -192,10 +192,10 @@ fn sha512(data: &[u8]) -> [u8; 64] {
     padded.resize(padded.len() + pad_zeros, 0);
     padded.extend_from_slice(&bit_len.to_be_bytes());
 
-    for block in padded.chunks_exact(128) {
+    for block in padded.as_chunks::<128>().0 {
         let mut w = [0u64; 80];
-        for (slot, chunk) in w[..16].iter_mut().zip(block.chunks_exact(8)) {
-            *slot = u64::from_be_bytes(chunk.try_into().unwrap_or([0; 8]));
+        for (slot, chunk) in w[..16].iter_mut().zip(block.as_chunks::<8>().0) {
+            *slot = u64::from_be_bytes(*chunk);
         }
         for i in 16..80 {
             let s0 = w[i - 15].rotate_right(1) ^ w[i - 15].rotate_right(8) ^ (w[i - 15] >> 7);

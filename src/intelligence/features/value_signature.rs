@@ -129,10 +129,10 @@ fn count_class_transitions(s: &str) -> usize {
         } else {
             4
         };
-        if let Some(p) = prev {
-            if p != cls {
-                transitions += 1;
-            }
+        if let Some(p) = prev
+            && p != cls
+        {
+            transitions += 1;
         }
         prev = Some(cls);
     }

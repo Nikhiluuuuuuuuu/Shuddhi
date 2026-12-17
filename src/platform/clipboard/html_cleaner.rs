@@ -43,16 +43,15 @@ where
                         let raw_attr = &html[val_start..val_end];
                         let decoded_url = decode_html_entities(raw_attr.trim());
 
-                        if has_http_scheme_prefix(&decoded_url).is_some() {
-                            if let Some(cleaned) = clean_url_fn(&decoded_url) {
-                                if cleaned != decoded_url {
-                                    let encoded = encode_html_attr(&cleaned);
-                                    out.push_str(&html[cursor..val_start]);
-                                    out.push_str(&encoded);
-                                    cursor = val_end;
-                                    changed_any = true;
-                                }
-                            }
+                        if has_http_scheme_prefix(&decoded_url).is_some()
+                            && let Some(cleaned) = clean_url_fn(&decoded_url)
+                            && cleaned != decoded_url
+                        {
+                            let encoded = encode_html_attr(&cleaned);
+                            out.push_str(&html[cursor..val_start]);
+                            out.push_str(&encoded);
+                            cursor = val_end;
+                            changed_any = true;
                         }
                         i = val_end + 1;
                         continue;

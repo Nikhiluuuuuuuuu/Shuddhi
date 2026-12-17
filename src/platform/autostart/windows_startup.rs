@@ -148,7 +148,7 @@ fn write_raw_path(env_key: &RegKey, joined: &str, vtype: RegType) -> Result<()> 
 
 fn decode_utf16_reg(bytes: &[u8]) -> String {
     let mut u16s = Vec::with_capacity(bytes.len() / 2);
-    for chunk in bytes.chunks_exact(2) {
+    for chunk in bytes.as_chunks::<2>().0 {
         let code = u16::from_le_bytes([chunk[0], chunk[1]]);
         if code == 0 {
             break;

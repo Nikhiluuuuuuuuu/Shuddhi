@@ -106,10 +106,11 @@ fn extract_meta_refresh_url(orig: &str, lower: &str, base_url: &Url) -> Option<U
             let target_raw = content_val[url_idx + 4..]
                 .trim()
                 .trim_matches(|c| matches!(c, '\'' | '"'));
-            if let Ok(resolved) = base_url.join(target_raw) {
-                if matches!(resolved.scheme(), "http" | "https") && &resolved != base_url {
-                    return Some(resolved);
-                }
+            if let Ok(resolved) = base_url.join(target_raw)
+                && matches!(resolved.scheme(), "http" | "https")
+                && &resolved != base_url
+            {
+                return Some(resolved);
             }
         }
     }
@@ -135,10 +136,11 @@ fn extract_static_js_redirect(orig: &str, lower: &str, base_url: &Url) -> Option
                 let rest = &after[1..];
                 if let Some(end_q) = rest.find(quote as char) {
                     let candidate = rest[..end_q].trim();
-                    if let Ok(resolved) = base_url.join(candidate) {
-                        if matches!(resolved.scheme(), "http" | "https") && &resolved != base_url {
-                            return Some(resolved);
-                        }
+                    if let Ok(resolved) = base_url.join(candidate)
+                        && matches!(resolved.scheme(), "http" | "https")
+                        && &resolved != base_url
+                    {
+                        return Some(resolved);
                     }
                 }
             }

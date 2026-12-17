@@ -291,11 +291,11 @@ fn compute_dom_simhash64(html: &str, lower_html: &str) -> (u64, usize) {
                     i += end_off + 6;
                     continue;
                 }
-            } else if rem.starts_with("<noscript") {
-                if let Some(end_off) = rem.find("</noscript>") {
-                    i += end_off + 11;
-                    continue;
-                }
+            } else if rem.starts_with("<noscript")
+                && let Some(end_off) = rem.find("</noscript>")
+            {
+                i += end_off + 11;
+                continue;
             }
             if let Some(gt) = memchr_gt(bytes, i) {
                 i = gt + 1;

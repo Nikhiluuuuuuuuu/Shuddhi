@@ -14,25 +14,24 @@ where
 
         // Windows clipboard history opt-out flag (`CanIncludeInClipboardHistory`):
         // skip strictly when the 4-byte DWORD (or 1-byte flag) equals 0.
-        if fmt.eq_ignore_ascii_case("CanIncludeInClipboardHistory") {
-            if let Some(bytes) = read_format_bytes(fmt) {
-                if is_zero_flag(&bytes) {
-                    return true;
-                }
-            }
+        if fmt.eq_ignore_ascii_case("CanIncludeInClipboardHistory")
+            && let Some(bytes) = read_format_bytes(fmt)
+            && is_zero_flag(&bytes)
+        {
+            return true;
         }
 
         // Linux KDE/Wayland secret hint (`x-kde-passwordManagerHint` == `"secret"`).
-        if fmt.eq_ignore_ascii_case("x-kde-passwordManagerHint") {
-            if let Some(bytes) = read_format_bytes(fmt) {
-                let text = String::from_utf8_lossy(&bytes);
-                if text
-                    .trim()
-                    .trim_end_matches('\0')
-                    .eq_ignore_ascii_case("secret")
-                {
-                    return true;
-                }
+        if fmt.eq_ignore_ascii_case("x-kde-passwordManagerHint")
+            && let Some(bytes) = read_format_bytes(fmt)
+        {
+            let text = String::from_utf8_lossy(&bytes);
+            if text
+                .trim()
+                .trim_end_matches('\0')
+                .eq_ignore_ascii_case("secret")
+            {
+                return true;
             }
         }
     }

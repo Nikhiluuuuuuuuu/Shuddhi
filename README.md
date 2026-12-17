@@ -11,7 +11,7 @@
 [![CI](https://github.com/Nikhiluuuuuuuuu/shuddhi/actions/workflows/ci.yml/badge.svg)](https://github.com/Nikhiluuuuuuuuu/shuddhi/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Nikhiluuuuuuuuu/shuddhi?display_name=tag&color=2ea043)](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Rust 1.85+](https://img.shields.io/badge/Rust-1.85%2B-orange.svg)](https://www.rust-lang.org/)
+[![Rust 1.88+](https://img.shields.io/badge/Rust-1.88%2B-orange.svg)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#download--install)
 
 [Download Latest Release](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/latest) · [How It Works](#how-shuddhis-5-layer-intelligence-works) · [CLI Usage](#cli-usage) · [Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md)
@@ -66,7 +66,7 @@ shuddhi install
 # Linux Portable (Any Distro)
 tar -xzf shuddhi-0.2.0-linux-x64.tar.gz && cd shuddhi-0.2.0-linux-x64 && ./install.sh
 
-# Build Directly from Source (Requires Rust 1.85+)
+# Build Directly from Source (Requires Rust 1.88+)
 cargo install --git https://github.com/Nikhiluuuuuuuuu/shuddhi --locked
 ```
 

@@ -134,10 +134,10 @@ fn try_unwrap_redirect_for_host(url: &Url, host: &str) -> Option<(Url, String)> 
     }
 
     // Special structural pattern 1: Yahoo `/RU=https%3A%2F%2F.../RK=...` path-encoded redirector.
-    if host.contains("search.yahoo.") || path.contains("/RU=http") {
-        if let Some(target) = extract_yahoo_ru_segment(path) {
-            return Some((target, format!("redirect-path -> {host}")));
-        }
+    if (host.contains("search.yahoo.") || path.contains("/RU=http"))
+        && let Some(target) = extract_yahoo_ru_segment(path)
+    {
+        return Some((target, format!("redirect-path -> {host}")));
     }
 
     // Special structural pattern 1b: Proofpoint v3 (`/v3/__https://...__;!!...`).
@@ -406,10 +406,10 @@ fn decode_embedded_http_url_with_scheme(
     };
 
     if let Some(mut parsed) = decode_embedded_http_url(&cleaned_raw) {
-        if outer_host == "disq.us" {
-            if let Some(trimmed_disqus) = strip_disqus_trailing_hash_url(&parsed) {
-                parsed = trimmed_disqus;
-            }
+        if outer_host == "disq.us"
+            && let Some(trimmed_disqus) = strip_disqus_trailing_hash_url(&parsed)
+        {
+            parsed = trimmed_disqus;
         }
         return Some(parsed);
     }
@@ -476,10 +476,10 @@ fn decode_embedded_http_url(raw: &str) -> Option<Url> {
 
     // Proofpoint v2 encoding (`https-3A__example.com_path-3Fid-3D7` where `_` -> `/` and `-XX` -> `%XX`).
     let lower_trim = trimmed.to_ascii_lowercase();
-    if lower_trim.starts_with("https-3a__") || lower_trim.starts_with("http-3a__") {
-        if let Some(u) = decode_proofpoint_v2(trimmed) {
-            return Some(u);
-        }
+    if (lower_trim.starts_with("https-3a__") || lower_trim.starts_with("http-3a__"))
+        && let Some(u) = decode_proofpoint_v2(trimmed)
+    {
+        return Some(u);
     }
 
     // Percent-decode up to two passes in case of double-encoded bounce parameters (e.g. Proofpoint v1 `&amp;`).
@@ -496,10 +496,10 @@ fn decode_embedded_http_url(raw: &str) -> Option<Url> {
     if let Some(u) = decode_base64_http_target(trimmed) {
         return Some(u);
     }
-    if pass1 != trimmed {
-        if let Some(u) = decode_base64_http_target(pass1.trim()) {
-            return Some(u);
-        }
+    if pass1 != trimmed
+        && let Some(u) = decode_base64_http_target(pass1.trim())
+    {
+        return Some(u);
     }
 
     None
@@ -516,12 +516,11 @@ fn decode_base64_http_target(candidate: &str) -> Option<Url> {
     let unpadded = slice.trim_end_matches('=');
     for engine in [&URL_SAFE_NO_PAD, &URL_SAFE, &STANDARD_NO_PAD, &STANDARD] {
         for input in [slice, unpadded] {
-            if let Ok(bytes) = engine.decode(input) {
-                if let Ok(decoded_str) = String::from_utf8(bytes) {
-                    if let Some(u) = parse_valid_http_url_with_entities(decoded_str.trim()) {
-                        return Some(u);
-                    }
-                }
+            if let Ok(bytes) = engine.decode(input)
+                && let Ok(decoded_str) = String::from_utf8(bytes)
+                && let Some(u) = parse_valid_http_url_with_entities(decoded_str.trim())
+            {
+                return Some(u);
             }
         }
     }
@@ -597,14 +596,12 @@ fn extract_path_embedded_url(
                 || lower.starts_with("http%3a%2f%2f")
         }) || (endpoint_looks_like_redirector && seg.starts_with("aHR0c"));
 
-        if matched {
-            if let Some(target) = decode_embedded_http_url(seg) {
-                let target_host_matches = target
-                    .host_str()
-                    .is_some_and(|th| th.eq_ignore_ascii_case(host));
-                if !target_host_matches {
-                    return Some((target, format!("unwrap-path from {host}")));
-                }
+        if matched && let Some(target) = decode_embedded_http_url(seg) {
+            let target_host_matches = target
+                .host_str()
+                .is_some_and(|th| th.eq_ignore_ascii_case(host));
+            if !target_host_matches {
+                return Some((target, format!("unwrap-path from {host}")));
             }
         }
     }
@@ -682,17 +679,16 @@ fn reconstruct_proofpoint_v3_url(encoded_url: &str, subs_b64: &str) -> Option<St
 
     while i < src_chars.len() {
         if src_chars[i] == '*' {
-            if src_chars.get(i + 1) == Some(&'*') {
-                if let Some(&run_ch) = src_chars.get(i + 2) {
-                    if let Some(run_len) = proofpoint_run_length(run_ch) {
-                        for _ in 0..run_len {
-                            out.push(*subs_chars.get(sub_idx)?);
-                            sub_idx += 1;
-                        }
-                        i += 3;
-                        continue;
-                    }
+            if src_chars.get(i + 1) == Some(&'*')
+                && let Some(&run_ch) = src_chars.get(i + 2)
+                && let Some(run_len) = proofpoint_run_length(run_ch)
+            {
+                for _ in 0..run_len {
+                    out.push(*subs_chars.get(sub_idx)?);
+                    sub_idx += 1;
                 }
+                i += 3;
+                continue;
             }
             out.push(*subs_chars.get(sub_idx)?);
             sub_idx += 1;

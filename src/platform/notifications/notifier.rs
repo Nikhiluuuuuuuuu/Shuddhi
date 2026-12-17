@@ -218,25 +218,25 @@ fn extract_hop_host(hop: &str) -> String {
     if trimmed.starts_with("amp") {
         return "Google AMP".to_owned();
     }
-    if let Some((_, rhs)) = trimmed.rsplit_once(" from ") {
-        if let Some(host) = extract_clean_host(rhs) {
-            return host;
-        }
+    if let Some((_, rhs)) = trimmed.rsplit_once(" from ")
+        && let Some(host) = extract_clean_host(rhs)
+    {
+        return host;
     }
-    if let Some((_, rhs)) = trimmed.rsplit_once(" -> ") {
-        if let Some(host) = extract_clean_host(rhs) {
-            return host;
-        }
+    if let Some((_, rhs)) = trimmed.rsplit_once(" -> ")
+        && let Some(host) = extract_clean_host(rhs)
+    {
+        return host;
     }
     extract_clean_host(trimmed).unwrap_or_else(|| trimmed.to_owned())
 }
 
 /// Extracts a clean display host without leading `www.`.
 pub fn extract_clean_host(raw: &str) -> Option<String> {
-    if let Ok(parsed) = Url::parse(raw) {
-        if let Some(host) = parsed.host_str() {
-            return Some(host.strip_prefix("www.").unwrap_or(host).to_owned());
-        }
+    if let Ok(parsed) = Url::parse(raw)
+        && let Some(host) = parsed.host_str()
+    {
+        return Some(host.strip_prefix("www.").unwrap_or(host).to_owned());
     }
     let trimmed = raw
         .trim()

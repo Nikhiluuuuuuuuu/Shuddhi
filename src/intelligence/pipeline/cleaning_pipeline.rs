@@ -119,8 +119,8 @@ impl CleaningEngine {
         // 1. Hop-by-hop privacy-preserving redirect/shortlink unwrapping without external tracking leakage.
         let mut active_candidates: Vec<PendingProbeTarget> =
             outcome.pending_probe_candidates.clone();
-        if is_blackbox_redirect_candidate(&working_url) {
-            if let Ok((resolved, _trace)) =
+        if is_blackbox_redirect_candidate(&working_url)
+            && let Ok((resolved, _trace)) =
                 resolve_shortlink_cleanly(&working_url, &self.config, allow_local_http, |u| {
                     self.clean_url(u.as_str())
                         .and_then(|res| {
@@ -131,21 +131,19 @@ impl CleaningEngine {
                         })
                         .unwrap_or_else(|_| u.clone())
                 })
-            {
-                if resolved != working_url {
-                    if let Ok(recleaned) = self.clean_url(resolved.as_str()) {
-                        if let Ok(parsed_recleaned) = Url::parse(&recleaned.cleaned_url) {
-                            working_url = parsed_recleaned;
-                            active_candidates = recleaned.pending_probe_candidates;
-                        } else {
-                            working_url = resolved;
-                        }
-                    } else {
-                        working_url = resolved;
-                    }
-                    modified = true;
+            && resolved != working_url
+        {
+            if let Ok(recleaned) = self.clean_url(resolved.as_str()) {
+                if let Ok(parsed_recleaned) = Url::parse(&recleaned.cleaned_url) {
+                    working_url = parsed_recleaned;
+                    active_candidates = recleaned.pending_probe_candidates;
+                } else {
+                    working_url = resolved;
                 }
+            } else {
+                working_url = resolved;
             }
+            modified = true;
         }
 
         // 2. 1-RTT Batch Clean-Probe with Zero-UID SimHash Differential & parallel isolation.
@@ -350,21 +348,21 @@ pub fn clean_url_with_cache_and_pack(
 
             // Layer 5a: Self-learned per-domain user override always takes precedence.
             let cached_entry = cache.lookup(&ctx.host, key);
-            if let Some(learned) = cached_entry {
-                if learned.source == LearnedSource::UserUndoOverride {
-                    kept_indices.push(idx);
-                    kept_params.push(ParamAuditRecord {
-                        key: key.clone(),
-                        value_preview: ParamAuditRecord::preview_value(value, 28),
-                        location: UrlLocation::QueryParam,
-                        label: ClassificationLabel::Functional,
-                        confidence: learned.confidence,
-                        entropy_bits: 0.0,
-                        source: DecisionSource::Layer5UserUndoOverride,
-                        reason: "preserved by on-device self-learning memory".to_owned(),
-                    });
-                    continue;
-                }
+            if let Some(learned) = cached_entry
+                && learned.source == LearnedSource::UserUndoOverride
+            {
+                kept_indices.push(idx);
+                kept_params.push(ParamAuditRecord {
+                    key: key.clone(),
+                    value_preview: ParamAuditRecord::preview_value(value, 28),
+                    location: UrlLocation::QueryParam,
+                    label: ClassificationLabel::Functional,
+                    confidence: learned.confidence,
+                    entropy_bits: 0.0,
+                    source: DecisionSource::Layer5UserUndoOverride,
+                    reason: "preserved by on-device self-learning memory".to_owned(),
+                });
+                continue;
             }
 
             // Layer 2.5a: Strictly parsed-hostname domain priors (immune to `@` userinfo & `//` path spoofing).
@@ -402,39 +400,40 @@ pub fn clean_url_with_cache_and_pack(
             }
 
             // Layer 2.5b: Verified Ed25519-signed delta rule pack (ClearURLs / Brave / AdGuard).
-            if !ctx.has_userinfo && !ctx.has_path_confusion {
-                if let Some(pack_action) = rule_pack.and_then(|p| p.evaluate(&ctx.host, key)) {
-                    match pack_action {
-                        DomainPriorAction::Protect => {
-                            kept_indices.push(idx);
-                            kept_params.push(ParamAuditRecord {
-                                key: key.clone(),
-                                value_preview: ParamAuditRecord::preview_value(value, 28),
-                                location: UrlLocation::QueryParam,
-                                label: ClassificationLabel::Functional,
-                                confidence: 0.99,
-                                entropy_bits: 0.0,
-                                source: DecisionSource::Layer1Guardrail,
-                                reason: "preserved by signed rule pack exception".to_owned(),
-                            });
-                        }
-                        DomainPriorAction::Strip => {
-                            total_detected_trackers += 1;
-                            record_active_stem_from_morph(&mut ctx.active_tracking_stems, &morph);
-                            removed_params.push(ParamAuditRecord {
-                                key: key.clone(),
-                                value_preview: ParamAuditRecord::preview_value(value, 28),
-                                location: UrlLocation::QueryParam,
-                                label: ClassificationLabel::Tracking,
-                                confidence: 0.98,
-                                entropy_bits: 0.0,
-                                source: DecisionSource::StructuralSanitizer,
-                                reason: "stripped via signed delta rule pack".to_owned(),
-                            });
-                        }
+            if !ctx.has_userinfo
+                && !ctx.has_path_confusion
+                && let Some(pack_action) = rule_pack.and_then(|p| p.evaluate(&ctx.host, key))
+            {
+                match pack_action {
+                    DomainPriorAction::Protect => {
+                        kept_indices.push(idx);
+                        kept_params.push(ParamAuditRecord {
+                            key: key.clone(),
+                            value_preview: ParamAuditRecord::preview_value(value, 28),
+                            location: UrlLocation::QueryParam,
+                            label: ClassificationLabel::Functional,
+                            confidence: 0.99,
+                            entropy_bits: 0.0,
+                            source: DecisionSource::Layer1Guardrail,
+                            reason: "preserved by signed rule pack exception".to_owned(),
+                        });
                     }
-                    continue;
+                    DomainPriorAction::Strip => {
+                        total_detected_trackers += 1;
+                        record_active_stem_from_morph(&mut ctx.active_tracking_stems, &morph);
+                        removed_params.push(ParamAuditRecord {
+                            key: key.clone(),
+                            value_preview: ParamAuditRecord::preview_value(value, 28),
+                            location: UrlLocation::QueryParam,
+                            label: ClassificationLabel::Tracking,
+                            confidence: 0.98,
+                            entropy_bits: 0.0,
+                            source: DecisionSource::StructuralSanitizer,
+                            reason: "stripped via signed delta rule pack".to_owned(),
+                        });
+                    }
                 }
+                continue;
             }
 
             // Layer 1b: Core universal functional state parameters (pagination, sort, search, timestamps, etc.).
@@ -456,46 +455,45 @@ pub fn clean_url_with_cache_and_pack(
             }
 
             // Layer 5b: Verified tracking verdict from on-device cache.
-            if let Some(learned) = cached_entry {
-                if learned.verdict == LearnedVerdict::Tracking {
-                    total_detected_trackers += 1;
-                    record_active_stem_from_morph(&mut ctx.active_tracking_stems, &morph);
-                    removed_params.push(ParamAuditRecord {
-                        key: key.clone(),
-                        value_preview: ParamAuditRecord::preview_value(value, 28),
-                        location: UrlLocation::QueryParam,
-                        label: ClassificationLabel::Tracking,
-                        confidence: learned.confidence,
-                        entropy_bits: 0.0,
-                        source: DecisionSource::Layer5LearnedMemory,
-                        reason: "stripped via verified on-device canonical memory".to_owned(),
-                    });
-                    continue;
-                }
+            if let Some(learned) = cached_entry
+                && learned.verdict == LearnedVerdict::Tracking
+            {
+                total_detected_trackers += 1;
+                record_active_stem_from_morph(&mut ctx.active_tracking_stems, &morph);
+                removed_params.push(ParamAuditRecord {
+                    key: key.clone(),
+                    value_preview: ParamAuditRecord::preview_value(value, 28),
+                    location: UrlLocation::QueryParam,
+                    label: ClassificationLabel::Tracking,
+                    confidence: learned.confidence,
+                    entropy_bits: 0.0,
+                    source: DecisionSource::Layer5LearnedMemory,
+                    reason: "stripped via verified on-device canonical memory".to_owned(),
+                });
+                continue;
             }
 
             // Layer 3: Compiled morphological + Shannon entropy + contextual ML scorer (reuses `morph`).
             let decision = classify_parameter_with_morph(&ctx, key, value, idx, config, morph);
 
             // Honor automated `CanonicalProbe` Functional verdicts only when Layer 3 is NOT high-certainty tracking.
-            if let Some(learned) = cached_entry {
-                if learned.verdict == LearnedVerdict::Functional
-                    && !decision.features.has_strong_tracking_grammar
-                    && decision.probability < 0.85
-                {
-                    kept_indices.push(idx);
-                    kept_params.push(ParamAuditRecord {
-                        key: key.clone(),
-                        value_preview: ParamAuditRecord::preview_value(value, 28),
-                        location: UrlLocation::QueryParam,
-                        label: ClassificationLabel::Functional,
-                        confidence: learned.confidence,
-                        entropy_bits: decision.entropy_bits,
-                        source: DecisionSource::Layer5LearnedMemory,
-                        reason: "preserved by verified on-device canonical probe memory".to_owned(),
-                    });
-                    continue;
-                }
+            if let Some(learned) = cached_entry
+                && learned.verdict == LearnedVerdict::Functional
+                && !decision.features.has_strong_tracking_grammar
+                && decision.probability < 0.85
+            {
+                kept_indices.push(idx);
+                kept_params.push(ParamAuditRecord {
+                    key: key.clone(),
+                    value_preview: ParamAuditRecord::preview_value(value, 28),
+                    location: UrlLocation::QueryParam,
+                    label: ClassificationLabel::Functional,
+                    confidence: learned.confidence,
+                    entropy_bits: decision.entropy_bits,
+                    source: DecisionSource::Layer5LearnedMemory,
+                    reason: "preserved by verified on-device canonical probe memory".to_owned(),
+                });
+                continue;
             }
 
             // Cross-host consensus promotion: strip unseen keys confirmed across >= 2 independent domains.
@@ -921,21 +919,21 @@ fn has_canonical_entity_terminal(segments: &[&str]) -> bool {
 }
 
 fn record_active_stem_from_morph(stems: &mut Vec<[u8; 3]>, morph: &KeyMorphology) {
-    if let Some(stem) = morph.prefix_stem3 {
-        if !stems.contains(&stem) {
-            stems.push(stem);
-        }
+    if let Some(stem) = morph.prefix_stem3
+        && !stems.contains(&stem)
+    {
+        stems.push(stem);
     }
 }
 
 fn parse_http_url_tolerantly(trimmed: &str) -> std::result::Result<Url, String> {
-    if !trimmed.contains('\t') {
-        if let Ok(parsed) = Url::parse(trimmed) {
-            if matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_some() {
-                return Ok(parsed);
-            }
-            return Err("only http/https URLs with valid host are supported".to_owned());
+    if !trimmed.contains('\t')
+        && let Ok(parsed) = Url::parse(trimmed)
+    {
+        if matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_some() {
+            return Ok(parsed);
         }
+        return Err("only http/https URLs with valid host are supported".to_owned());
     }
 
     let Some(scheme_len) = has_http_scheme_prefix(trimmed) else {
@@ -1015,10 +1013,10 @@ fn parse_lossless_query_segments(
             }
         }
 
-        if !did_split_q {
-            if let Some((k, v)) = url::form_urlencoded::parse(cleaned_seg.as_bytes()).next() {
-                out.push((cleaned_seg, k.into_owned(), v.into_owned()));
-            }
+        if !did_split_q
+            && let Some((k, v)) = url::form_urlencoded::parse(cleaned_seg.as_bytes()).next()
+        {
+            out.push((cleaned_seg, k.into_owned(), v.into_owned()));
         }
     }
     (out, repaired, delim_str)
@@ -1100,16 +1098,16 @@ fn canonicalize_share_ready_path(url: &mut Url) -> bool {
         return false;
     }
     let path = url.path().to_owned();
-    if let Some(dp_pos) = path.find("/dp/") {
-        if dp_pos > 0 {
-            let after_dp = &path[dp_pos + 4..];
-            let asin = after_dp.split('/').next().unwrap_or("");
-            if asin.len() == 10 && asin.bytes().all(|b| b.is_ascii_alphanumeric()) {
-                let short_path = format!("/dp/{asin}");
-                if short_path != path {
-                    url.set_path(&short_path);
-                    return true;
-                }
+    if let Some(dp_pos) = path.find("/dp/")
+        && dp_pos > 0
+    {
+        let after_dp = &path[dp_pos + 4..];
+        let asin = after_dp.split('/').next().unwrap_or("");
+        if asin.len() == 10 && asin.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            let short_path = format!("/dp/{asin}");
+            if short_path != path {
+                url.set_path(&short_path);
+                return true;
             }
         }
     }

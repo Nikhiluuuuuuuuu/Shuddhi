@@ -17,29 +17,27 @@ pub fn sanitize_path_segments(url: &mut Url) -> Vec<ParamAuditRecord> {
     // Stack Exchange sharer ID privacy rewrite (`/q/<qid>/<uid>` or `/a/<aid>/<uid>` -> `/q/<qid>` / `/a/<aid>`).
     let trusted_origin =
         url.username().is_empty() && url.password().is_none() && !raw_path_ref.contains("//");
-    if trusted_origin {
-        if let Some(raw_host) = url.host_str() {
-            let cleaned_se = with_lower_ascii(raw_host, |host| {
-                if is_stack_exchange_host(host) {
-                    strip_stack_exchange_sharer_id(raw_path_ref)
-                } else {
-                    None
-                }
-            });
-            if let Some((cleaned_se_path, user_id)) = cleaned_se {
-                removed.push(ParamAuditRecord {
-                    key: "sharer_uid".to_owned(),
-                    value_preview: ParamAuditRecord::preview_value(&user_id, 28),
-                    location: UrlLocation::PathSegment,
-                    label: ClassificationLabel::Tracking,
-                    confidence: 0.97,
-                    entropy_bits: 0.0,
-                    source: DecisionSource::StructuralSanitizer,
-                    reason: "Stack Exchange path-embedded sharer user ID".to_owned(),
-                });
-                url.set_path(&cleaned_se_path);
-                return removed;
+    if trusted_origin && let Some(raw_host) = url.host_str() {
+        let cleaned_se = with_lower_ascii(raw_host, |host| {
+            if is_stack_exchange_host(host) {
+                strip_stack_exchange_sharer_id(raw_path_ref)
+            } else {
+                None
             }
+        });
+        if let Some((cleaned_se_path, user_id)) = cleaned_se {
+            removed.push(ParamAuditRecord {
+                key: "sharer_uid".to_owned(),
+                value_preview: ParamAuditRecord::preview_value(&user_id, 28),
+                location: UrlLocation::PathSegment,
+                label: ClassificationLabel::Tracking,
+                confidence: 0.97,
+                entropy_bits: 0.0,
+                source: DecisionSource::StructuralSanitizer,
+                reason: "Stack Exchange path-embedded sharer user ID".to_owned(),
+            });
+            url.set_path(&cleaned_se_path);
+            return removed;
         }
     }
 

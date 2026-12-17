@@ -87,10 +87,10 @@ pub fn extract_canonical_urls(html: &str, base_url: &Url) -> CanonicalMetadata {
             && meta.link_canonical.is_none()
             && has_attr_value(tag_orig, "rel", "canonical")
         {
-            if let Some(href) = get_attr(tag_orig, "href") {
-                if let Ok(resolved) = base_url.join(&decode_minimal_entities(&href)) {
-                    meta.link_canonical = Some(resolved);
-                }
+            if let Some(href) = get_attr(tag_orig, "href")
+                && let Ok(resolved) = base_url.join(&decode_minimal_entities(&href))
+            {
+                meta.link_canonical = Some(resolved);
             }
         } else if trimmed_low.starts_with("meta")
             && is_tag_boundary(trimmed_low.as_bytes().get(4).copied())
@@ -98,23 +98,22 @@ pub fn extract_canonical_urls(html: &str, base_url: &Url) -> CanonicalMetadata {
             && (has_attr_value(tag_orig, "property", "og:url")
                 || has_attr_value(tag_orig, "name", "og:url"))
         {
-            if let Some(content) = get_attr(tag_orig, "content") {
-                if let Ok(resolved) = base_url.join(&decode_minimal_entities(&content)) {
-                    meta.og_url = Some(resolved);
-                }
+            if let Some(content) = get_attr(tag_orig, "content")
+                && let Ok(resolved) = base_url.join(&decode_minimal_entities(&content))
+            {
+                meta.og_url = Some(resolved);
             }
         } else if trimmed_low.starts_with("script")
             && is_tag_boundary(trimmed_low.as_bytes().get(6).copied())
             && meta.json_ld_url.is_none()
             && has_attr_value(tag_orig, "type", "application/ld+json")
+            && let Some(end_script) = head_low[cursor..].find("</script>")
         {
-            if let Some(end_script) = head_low[cursor..].find("</script>") {
-                let json_slice = &head_orig[cursor..cursor + end_script];
-                if let Some(u) = extract_json_ld_url(json_slice, base_url) {
-                    meta.json_ld_url = Some(u);
-                }
-                cursor += end_script + 9;
+            let json_slice = &head_orig[cursor..cursor + end_script];
+            if let Some(u) = extract_json_ld_url(json_slice, base_url) {
+                meta.json_ld_url = Some(u);
             }
+            cursor += end_script + 9;
         }
 
         if meta.link_canonical.is_some() && meta.og_url.is_some() {
@@ -160,10 +159,10 @@ fn extract_json_ld_url(json_text: &str, base_url: &Url) -> Option<Url> {
 fn find_url_field(val: &serde_json::Value) -> Option<&str> {
     match val {
         serde_json::Value::Object(map) => {
-            if let Some(u) = map.get("url").and_then(|v| v.as_str()) {
-                if u.starts_with("http://") || u.starts_with("https://") || u.starts_with('/') {
-                    return Some(u);
-                }
+            if let Some(u) = map.get("url").and_then(|v| v.as_str())
+                && (u.starts_with("http://") || u.starts_with("https://") || u.starts_with('/'))
+            {
+                return Some(u);
             }
             if let Some(u) = map
                 .get("mainEntityOfPage")

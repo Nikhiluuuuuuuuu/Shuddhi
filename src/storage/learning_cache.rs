@@ -128,12 +128,11 @@ impl LearningCache {
         for mut entry in persisted.entries.into_iter().take(self.capacity) {
             entry.host = normalize_host(&entry.host);
             let composite = make_composite_key(&entry.host, &entry.key);
-            if let Some(existing) = self.entries.get(&composite) {
-                if existing.source == LearnedSource::UserUndoOverride
-                    && entry.source != LearnedSource::UserUndoOverride
-                {
-                    continue;
-                }
+            if let Some(existing) = self.entries.get(&composite)
+                && existing.source == LearnedSource::UserUndoOverride
+                && entry.source != LearnedSource::UserUndoOverride
+            {
+                continue;
             }
             self.entries.insert(composite, entry);
         }

@@ -72,10 +72,10 @@ pub fn compute_entropy_metrics(input: &str) -> EntropyMetrics {
             CharClass::Symbol => symbols += 1,
             CharClass::Lower => {}
         }
-        if let Some(prev) = prev_class {
-            if prev != cls {
-                transitions += 1;
-            }
+        if let Some(prev) = prev_class
+            && prev != cls
+        {
+            transitions += 1;
         }
         prev_class = Some(cls);
     }

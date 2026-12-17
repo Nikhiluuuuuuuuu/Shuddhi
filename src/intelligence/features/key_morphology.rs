@@ -148,34 +148,33 @@ fn visit_key_tokens(key: &str, mut visitor: impl FnMut(&str)) {
             let low = std::str::from_utf8(&buf[..len]).unwrap_or("");
 
             // Glued marketing/telemetry prefixes (`mkcid`, `mkrid`, `mkevt`, `trkparms`, `trkid`).
-            if let Some(rest) = low.strip_prefix("trk") {
-                if matches!(rest, "parms" | "params" | "id" | "src" | "cid") {
-                    visitor(&raw_tok[..3]);
-                    visitor(&raw_tok[3..]);
-                    return;
-                }
+            if let Some(rest) = low.strip_prefix("trk")
+                && matches!(rest, "parms" | "params" | "id" | "src" | "cid")
+            {
+                visitor(&raw_tok[..3]);
+                visitor(&raw_tok[3..]);
+                return;
             }
-            if let Some(rest) = low.strip_prefix("mk") {
-                if matches!(rest, "cid" | "rid" | "evt" | "id" | "sid") {
-                    visitor(&raw_tok[..2]);
-                    visitor(&raw_tok[2..]);
-                    return;
-                }
+            if let Some(rest) = low.strip_prefix("mk")
+                && matches!(rest, "cid" | "rid" | "evt" | "id" | "sid")
+            {
+                visitor(&raw_tok[..2]);
+                visitor(&raw_tok[2..]);
+                return;
             }
-            if let Some(stem) = low.strip_suffix("counter") {
-                if stem.len() >= 2
-                    && !matches!(stem, "en" | "re" | "dis" | "over" | "under" | "sub")
-                {
-                    let split_at = raw_tok.len() - "counter".len();
-                    visitor(&raw_tok[..split_at]);
-                    visitor(&raw_tok[split_at..]);
-                    return;
-                }
+            if let Some(stem) = low.strip_suffix("counter")
+                && stem.len() >= 2
+                && !matches!(stem, "en" | "re" | "dis" | "over" | "under" | "sub")
+            {
+                let split_at = raw_tok.len() - "counter".len();
+                visitor(&raw_tok[..split_at]);
+                visitor(&raw_tok[split_at..]);
+                return;
             }
             // Glued attribution suffixes (`campid`, `customid`, `toolid`, `siteid`, `subid`, `pubid`, `partnerid`, `affid`).
             for suffix in ["id", "uid", "sid", "cid", "evt", "code"] {
-                if let Some(stem) = low.strip_suffix(suffix) {
-                    if matches!(
+                if let Some(stem) = low.strip_suffix(suffix)
+                    && matches!(
                         stem,
                         "camp"
                             | "custom"
@@ -197,12 +196,12 @@ fn visit_key_tokens(key: &str, mut visitor: impl FnMut(&str)) {
                             | "client"
                             | "user"
                             | "mk"
-                    ) {
-                        let split_at = raw_tok.len() - suffix.len();
-                        visitor(&raw_tok[..split_at]);
-                        visitor(&raw_tok[split_at..]);
-                        return;
-                    }
+                    )
+                {
+                    let split_at = raw_tok.len() - suffix.len();
+                    visitor(&raw_tok[..split_at]);
+                    visitor(&raw_tok[split_at..]);
+                    return;
                 }
             }
         }

@@ -29,10 +29,11 @@ pub fn try_strip_amp(url: &Url) -> Option<Url> {
             if let Some(rest) = path.strip_prefix("/amp/s/") {
                 return rebuild_target("https", rest, url.query(), url.fragment());
             }
-            if let Some(rest) = path.strip_prefix("/amp/") {
-                if rest.contains('.') && !rest.starts_with("s/") {
-                    return rebuild_target("http", rest, url.query(), url.fragment());
-                }
+            if let Some(rest) = path.strip_prefix("/amp/")
+                && rest.contains('.')
+                && !rest.starts_with("s/")
+            {
+                return rebuild_target("http", rest, url.query(), url.fragment());
             }
         }
 
@@ -60,17 +61,17 @@ fn rebuild_target(
         return None;
     }
     let mut raw = format!("{scheme}://{candidate}");
-    if let Some(q) = query {
-        if !q.is_empty() {
-            raw.push('?');
-            raw.push_str(q);
-        }
+    if let Some(q) = query
+        && !q.is_empty()
+    {
+        raw.push('?');
+        raw.push_str(q);
     }
-    if let Some(f) = fragment {
-        if !f.is_empty() {
-            raw.push('#');
-            raw.push_str(f);
-        }
+    if let Some(f) = fragment
+        && !f.is_empty()
+    {
+        raw.push('#');
+        raw.push_str(f);
     }
     let mut parsed = Url::parse(&raw).ok()?;
     parsed.host_str()?;

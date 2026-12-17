@@ -211,13 +211,13 @@ impl RulePack {
         let rule_count = u32::from_le_bytes(bytes[116..120].try_into().unwrap_or([0; 4])) as usize;
         let payload = &bytes[120..];
 
-        if let Some(trusted_pk) = expected_pubkey {
-            if &signer_pubkey != trusted_pk {
-                return Err(ShuddhiError::StorageCorruption {
-                    path: "rule_pack".to_owned(),
-                    reason: "rule-pack signer public key does not match trusted key".to_owned(),
-                });
-            }
+        if let Some(trusted_pk) = expected_pubkey
+            && &signer_pubkey != trusted_pk
+        {
+            return Err(ShuddhiError::StorageCorruption {
+                path: "rule_pack".to_owned(),
+                reason: "rule-pack signer public key does not match trusted key".to_owned(),
+            });
         }
 
         let signed_msg = build_signed_message(
@@ -355,30 +355,31 @@ impl RulePack {
 
         with_lower_ascii(key, |k| {
             // 1. Exact host rules
-            if let Some(list) = self.exact_host_rules.get(&norm_host) {
-                if let Some(act) = eval_rule_list(list, k) {
-                    return Some(act);
-                }
+            if let Some(list) = self.exact_host_rules.get(&norm_host)
+                && let Some(act) = eval_rule_list(list, k)
+            {
+                return Some(act);
             }
 
             // 2. Domain-tree (`eTLD+1` or parent domain) rules
-            if let Some(list) = self.domain_tree_rules.get(&etld) {
-                if let Some(act) = eval_rule_list(list, k) {
-                    return Some(act);
-                }
+            if let Some(list) = self.domain_tree_rules.get(&etld)
+                && let Some(act) = eval_rule_list(list, k)
+            {
+                return Some(act);
             }
-            if norm_host != etld {
-                if let Some(list) = self.domain_tree_rules.get(&norm_host) {
-                    if let Some(act) = eval_rule_list(list, k) {
-                        return Some(act);
-                    }
-                }
+            if norm_host != etld
+                && let Some(list) = self.domain_tree_rules.get(&norm_host)
+                && let Some(act) = eval_rule_list(list, k)
+            {
+                return Some(act);
             }
             for (dom, list) in &self.domain_tree_rules {
-                if dom != &etld && dom != &norm_host && host_is_or_subdomain(&norm_host, dom) {
-                    if let Some(act) = eval_rule_list(list, k) {
-                        return Some(act);
-                    }
+                if dom != &etld
+                    && dom != &norm_host
+                    && host_is_or_subdomain(&norm_host, dom)
+                    && let Some(act) = eval_rule_list(list, k)
+                {
+                    return Some(act);
                 }
             }
 

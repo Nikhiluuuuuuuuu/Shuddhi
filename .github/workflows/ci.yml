@@ -59,7 +59,7 @@ jobs:
       - name: Security advisory & license audit (cargo-deny)
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          arguments: check advisories licenses bans sources
+          arguments: advisories licenses bans sources
       - name: RustSec vulnerability audit
         uses: rustsec/audit-check@v2
         with:

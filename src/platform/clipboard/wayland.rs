@@ -400,13 +400,6 @@ mod linux_impl {
         fn publish_selection(mut self, text: String, html: Option<String>) -> Result<()> {
             let source_id = self.next_id;
             self.next_id += 1;
-            send_msg(
-                &mut self.stream,
-                self.device_id + 0 - self.device_id,
-                0,
-                &[],
-            )
-            .ok(); // no-op guard
             // Create data source on manager id 4.
             send_msg(&mut self.stream, 4, MGR_CREATE_DATA_SOURCE, &[source_id])?;
             send_string_msg(
@@ -570,7 +563,9 @@ mod linux_impl {
         Some((s, str_start + padded))
     }
 
-    fn recv_msg(stream: &mut UnixStream) -> Result<Option<(u32, u16, Vec<u8>, Vec<RawFd>)>> {
+    type WaylandMsg = (u32, u16, Vec<u8>, Vec<RawFd>);
+
+    fn recv_msg(stream: &mut UnixStream) -> Result<Option<WaylandMsg>> {
         let mut hdr = [0u8; 8];
         let mut fds = Vec::new();
         let n = recv_with_fds(stream.as_raw_fd(), &mut hdr, &mut fds)?;
@@ -596,9 +591,7 @@ mod linux_impl {
         Ok(Some((obj, opcode, payload, fds)))
     }
 
-    fn recv_msg_timeout_ok(
-        stream: &mut UnixStream,
-    ) -> Result<Option<(u32, u16, Vec<u8>, Vec<RawFd>)>> {
+    fn recv_msg_timeout_ok(stream: &mut UnixStream) -> Result<Option<WaylandMsg>> {
         match recv_msg(stream) {
             Ok(v) => Ok(v),
             Err(ShuddhiError::ClipboardUnavailable(msg))

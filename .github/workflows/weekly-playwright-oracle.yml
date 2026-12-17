@@ -41,7 +41,7 @@ jobs:
           node oracle.mjs --mode local-matrix --out ../../playwright_local_report.json
           node oracle.mjs --mode live-web --out ../../playwright_live_report.json
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: playwright-oracle-and-urlbench-10k
           path: |

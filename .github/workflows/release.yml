@@ -79,7 +79,7 @@ jobs:
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-windows-${{ matrix.arch }}
           path: |
@@ -130,7 +130,7 @@ jobs:
             xcrun notarytool submit "$pkg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_NOTARY_KEY" --wait
             xcrun stapler staple "$pkg"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-macos-universal
           path: |
@@ -183,7 +183,7 @@ jobs:
           cp "target/${{ matrix.target }}/release/libshuddhi_ffi.so" "$STAGE/libshuddhi_ffi.so"
           tar -czf "${STAGE}.tar.gz" -C dist "shuddhi_ffi-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}"
           rm -rf "$STAGE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-linux-${{ matrix.arch }}
           path: |
@@ -229,7 +229,7 @@ jobs:
         run: |
           chmod +x mobile/android/build_apk.sh
           ./mobile/android/build_apk.sh "${{ steps.ver.outputs.version }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-android
           path: |
@@ -258,7 +258,7 @@ jobs:
         run: |
           chmod +x mobile/ios/build_ios.sh
           ./mobile/ios/build_ios.sh "${{ steps.ver.outputs.version }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-ios
           path: |
@@ -348,7 +348,7 @@ jobs:
           done
 
           (cd packaging/launchers && zip -r "../../dist/Shuddhi-${V}-launchers.zip" .)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-ecosystem
           path: |

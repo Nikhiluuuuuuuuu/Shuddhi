@@ -17,8 +17,15 @@ pub fn send_toast(payload: &NotificationPayload) -> Result<()> {
         let _ = notify_rust::set_application(MACOS_BUNDLE_ID);
     });
 
+    let subtitle = if payload.include_undo_action {
+        "Cmd+Shift+Z or tray to Undo"
+    } else {
+        payload.attribution.as_deref().unwrap_or("Shuddhi")
+    };
+
     if Notification::new()
         .summary(&payload.title)
+        .subtitle(subtitle)
         .body(&payload.body)
         .appname("Shuddhi")
         .show()
@@ -30,7 +37,7 @@ pub fn send_toast(payload: &NotificationPayload) -> Result<()> {
     let script = format!(
         "display notification \"{}\" with title \"Shuddhi\" subtitle \"{}\"",
         escape_applescript(&payload.body),
-        escape_applescript(&payload.title)
+        escape_applescript(&format!("{} - {}", payload.title, subtitle))
     );
     let status = Command::new("osascript")
         .arg("-e")

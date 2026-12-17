@@ -1,0 +1,39 @@
+# Maintainer: Nikhil Sai Pagidimarri <nikhilsai384@gmail.com>
+pkgname=shuddhi
+pkgver=0.4.0
+pkgrel=1
+pkgdesc="Zero-config intelligent cross-platform URL purifier, CNAME/email unwrapper, and system tray utility"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Nikhiluuuuuuuuu/shuddhi"
+license=('MIT')
+depends=('gtk3' 'libayatana-appindicator' 'libxdo' 'openssl')
+makedepends=('cargo' 'rust')
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Nikhiluuuuuuuuu/shuddhi/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release --all-features
+}
+
+check() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  cargo test --frozen --workspace --lib
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  install -Dm755 "target/release/shuddhi" "${pkgdir}/usr/bin/shuddhi"
+  install -Dm644 "assets/icons/shuddhi.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/shuddhi.png"
+  sed 's|%h/.local/bin/shuddhi daemon|/usr/bin/shuddhi daemon|g' packaging/linux/shuddhi.service > shuddhi.service.pkg
+  install -Dm644 shuddhi.service.pkg "${pkgdir}/usr/lib/systemd/user/shuddhi.service"
+  install -Dm644 "LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

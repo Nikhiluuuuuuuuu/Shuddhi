@@ -1,6 +1,6 @@
 [package]
 name = "shuddhi-core"
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
@@ -8,7 +8,7 @@ description = "Pure zero-unsafe URL purification, guardrail, unwrapping, and cal
 
 [features]
 default = ["native-fs"]
-native-fs = ["dep:dirs"]
+native-fs = ["dep:dirs", "dep:toml"]
 
 [dependencies]
 base64 = "0.23"
@@ -19,5 +19,9 @@ psl2 = "0.1.67"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
+toml = { version = "0.8", optional = true }
 unicode-script = "0.5.9"
 url = "2.5"
+
+[dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }

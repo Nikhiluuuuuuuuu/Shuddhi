@@ -1,0 +1,50 @@
+name: Weekly Live-Web Playwright Oracle & Pages Benchmark
+
+on:
+  schedule:
+    - cron: "0 5 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  playwright-differential-oracle:
+    name: Headless Chromium DOM Equivalence & 10k URLBench
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Linux desktop headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev pkg-config libssl-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev
+
+      - name: Build Shuddhi release binary & run 10,000+ URLBench
+        run: |
+          cargo build --release --locked
+          cargo run -p shuddhi-bench --release --locked -- --fail-on-breakage --json > urlbench_10k.json
+
+      - name: Install Playwright Chromium & run local + live-web differential oracle
+        run: |
+          cd scripts/playwright_oracle
+          npm install --no-package-lock
+          npx playwright install chromium --with-deps
+          node oracle.mjs --mode local-matrix --out ../../playwright_local_report.json
+          node oracle.mjs --mode live-web --out ../../playwright_live_report.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playwright-oracle-and-urlbench-10k
+          path: |
+            urlbench_10k.json
+            playwright_local_report.json
+            playwright_live_report.json

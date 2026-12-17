@@ -1,0 +1,21 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "shuddhi",
+  "title": "Shuddhi URL Purifier",
+  "description": "Clean tracking URLs, identity-leaking share tokens, and redirect wrappers from your clipboard in microseconds.",
+  "icon": "shuddhi.png",
+  "author": "Nikhiluuuuuuuuu",
+  "categories": ["Privacy", "Productivity", "Developer Tools"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "clean-clipboard",
+      "title": "Clean Clipboard URL",
+      "description": "Runs `shuddhi clean --offline --json` on clipboard contents and copies the clean URL.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.85.0"
+  }
+}

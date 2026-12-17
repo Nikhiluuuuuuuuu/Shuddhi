@@ -5,6 +5,8 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/icons/shuddhi.png");
     println!("cargo:rerun-if-changed=assets/icons/tray_active_32.rgba");
     println!("cargo:rerun-if-changed=assets/icons/tray_paused_32.rgba");
+    println!("cargo:rerun-if-changed=assets/icons/tray_macos_template_36.rgba");
+    println!("cargo:rerun-if-changed=assets/icons/tray_macos_paused_36.rgba");
     println!("cargo:rerun-if-changed=assets/icons/tray_active_64.rgba");
     println!("cargo:rerun-if-changed=assets/icons/tray_paused_64.rgba");
 

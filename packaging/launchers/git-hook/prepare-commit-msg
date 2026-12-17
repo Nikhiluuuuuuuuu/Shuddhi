@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Git prepare-commit-msg hook: strips tracking parameters from pasted URLs inside commit messages.
+COMMIT_MSG_FILE="${1:-}"
+if [ -n "$COMMIT_MSG_FILE" ] && [ -f "$COMMIT_MSG_FILE" ] && command -v shuddhi >/dev/null 2>&1; then
+  CLEANED="$(shuddhi clean --offline - < "$COMMIT_MSG_FILE")"
+  printf '%s\n' "$CLEANED" > "$COMMIT_MSG_FILE"
+fi

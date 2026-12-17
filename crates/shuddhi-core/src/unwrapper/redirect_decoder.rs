@@ -31,6 +31,11 @@ const REDIRECT_CARRIER_KEYS: &[&str] = &[
     "next",
     "continue",
     "url_to",
+    "upn",
+    "payload",
+    "data",
+    "encoded",
+    "uri",
 ];
 
 const REDIRECT_PATH_TOKENS: &[&str] = &[
@@ -73,6 +78,16 @@ const TOOL_OR_API_PATH_MARKERS: &[&str] = &[
     "/callback",
     "/oauth",
     "/translate",
+    "/unsubscribe",
+    "/opt-out",
+    "/optout",
+    "/activate",
+    "/verify",
+    "/confirm",
+    "/login",
+    "/signin",
+    "/logout",
+    "/reset-password",
 ];
 
 const NON_WRAPPER_TOOL_HOSTS: &[&str] = &[
@@ -119,7 +134,9 @@ fn try_unwrap_redirect_for_host(url: &Url, host: &str) -> Option<(Url, String)> 
         || path.contains("://")
         || path.contains("%3a")
         || path.contains("%3A")
-        || path.contains("aHR0c");
+        || path.contains("aHR0c")
+        || path.contains("/eyJ")
+        || path.contains(".eyJ");
     if url.query().is_none() && !has_path_magic {
         return None;
     }
@@ -179,6 +196,11 @@ fn try_unwrap_redirect_for_host(url: &Url, host: &str) -> Option<(Url, String)> 
                 && !host.ends_with("linksynergy.com")
                 && !host.contains("rakuten")
                 && !host.starts_with("click.")
+            {
+                return None;
+            }
+            if matches!(key, "upn" | "payload" | "data" | "encoded" | "uri")
+                && !is_cname_or_esp_bounce_host(host)
             {
                 return None;
             }
@@ -302,7 +324,12 @@ pub fn is_structural_redirect_endpoint(host: &str, path: &str) -> bool {
             return true;
         }
 
-        if host.starts_with("l.")
+        if host == "substack.com" || host.ends_with(".substack.com") {
+            return lower_path.starts_with("/redirect");
+        }
+
+        if is_cname_or_esp_bounce_host(host)
+            || host.starts_with("l.")
             || host.starts_with("lm.")
             || host.starts_with("away.")
             || host.starts_with("exit.")
@@ -323,6 +350,8 @@ pub fn is_structural_redirect_endpoint(host: &str, path: &str) -> bool {
             || lower_path.starts_with("/v2/url")
             || lower_path.starts_with("/v3/__")
             || lower_path.contains("/type/dlg/")
+            || lower_path.starts_with("/ls/click")
+            || lower_path.starts_with("/track/click")
         {
             return true;
         }
@@ -332,6 +361,49 @@ pub fn is_structural_redirect_endpoint(host: &str, path: &str) -> bool {
             .filter(|seg| !seg.is_empty())
             .any(|seg| REDIRECT_PATH_TOKENS.contains(&seg))
     })
+}
+
+/// Identifies first-party CNAME click/bounce subdomains (`trk.`, `links.`, `email.`, etc.)
+/// and known email service provider click-tracker domains.
+///
+/// Time Complexity:  O(|host|)
+/// Space Complexity: O(1)
+pub fn is_cname_or_esp_bounce_host(host: &str) -> bool {
+    if is_protected_tool_host(host) {
+        return false;
+    }
+    let esp_hosts = [
+        "sendgrid.net",
+        "hubspotlinks.com",
+        "list-manage.com",
+        "mandrillapp.com",
+        "customeriomail.com",
+        "spgo.io",
+        "mailgun.org",
+        "brevo.com",
+        "sendinblue.com",
+        "cmail19.com",
+        "cmail20.com",
+        "exacttarget.com",
+        "pardot.com",
+        "marketo.com",
+        "intercom-mail.com",
+    ];
+    if esp_hosts
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{d}")))
+    {
+        return true;
+    }
+
+    let label_count = host.split('.').count();
+    label_count >= 3
+        && [
+            "trk.", "links.", "email.", "go.", "track.", "click.", "r.", "url.", "mail.", "em.",
+            "nl.", "e.", "s.", "cta.", "post.",
+        ]
+        .iter()
+        .any(|prefix| host.starts_with(prefix))
 }
 
 fn is_google_brand_host(host: &str) -> bool {
@@ -373,6 +445,8 @@ pub fn looks_like_url_payload(raw: &str) -> bool {
         || lower.starts_with("vbscript:")
         || lower.starts_with("data:")
         || lower.starts_with("file:")
+        || lower.starts_with("68747470")
+        || trimmed.starts_with("eyJ")
         || has_base64_http_signature(trimmed).is_some()
 }
 
@@ -492,17 +566,102 @@ fn decode_embedded_http_url(raw: &str) -> Option<Url> {
         return Some(u);
     }
 
-    // Attempt Base64 / Base64URL decoding (direct and version-tagged like `a1aHR0c...`).
-    if let Some(u) = decode_base64_http_target(trimmed) {
+    // Attempt Base64 / Base64URL, Base64JSON (`eyJ...`), JWT (`hdr.eyJ....sig`), and Hex decoding.
+    if let Some(u) = decode_base64_http_target(trimmed)
+        .or_else(|| decode_jwt_embedded_url(trimmed))
+        .or_else(|| decode_base64_json_http_target(trimmed))
+        .or_else(|| decode_hex_http_target(trimmed))
+    {
         return Some(u);
     }
     if pass1 != trimmed
         && let Some(u) = decode_base64_http_target(pass1.trim())
+            .or_else(|| decode_jwt_embedded_url(pass1.trim()))
+            .or_else(|| decode_base64_json_http_target(pass1.trim()))
+            .or_else(|| decode_hex_http_target(pass1.trim()))
     {
         return Some(u);
     }
 
     None
+}
+
+fn extract_json_redirect_target(bytes: &[u8]) -> Option<Url> {
+    let val: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let obj = val.as_object()?;
+    for key in [
+        "url",
+        "u",
+        "e",
+        "target",
+        "href",
+        "dest",
+        "destination",
+        "redirect",
+        "redirect_url",
+        "to",
+        "uri",
+    ] {
+        if let Some(raw_url) = obj.get(key).and_then(|v| v.as_str())
+            && let Some(parsed) = parse_valid_http_url_with_entities(raw_url.trim())
+        {
+            return Some(parsed);
+        }
+    }
+    None
+}
+
+fn decode_jwt_embedded_url(candidate: &str) -> Option<Url> {
+    if !(16..=8192).contains(&candidate.len()) {
+        return None;
+    }
+    let mut parts = candidate.split('.');
+    let header = parts.next()?;
+    let payload = parts.next()?;
+    let _sig = parts.next()?;
+    if parts.next().is_some() || header.is_empty() || payload.len() < 8 {
+        return None;
+    }
+    let decoded = decode_any_base64(payload.trim_end_matches('='))?;
+    extract_json_redirect_target(&decoded)
+}
+
+fn decode_base64_json_http_target(candidate: &str) -> Option<Url> {
+    if !(8..=8192).contains(&candidate.len()) || !candidate.starts_with("eyJ") {
+        return None;
+    }
+    let decoded = decode_any_base64(candidate.trim_end_matches('='))?;
+    extract_json_redirect_target(&decoded)
+}
+
+fn decode_hex_http_target(candidate: &str) -> Option<Url> {
+    let trimmed = candidate.trim();
+    if trimmed.len() < 24 || trimmed.len() > 4096 || !trimmed.len().is_multiple_of(2) {
+        return None;
+    }
+    let lower_prefix = trimmed.get(..8)?;
+    if !lower_prefix.eq_ignore_ascii_case("68747470") {
+        return None;
+    }
+    let bytes_in = trimmed.as_bytes();
+    let mut decoded = Vec::with_capacity(trimmed.len() / 2);
+    for pair in bytes_in.as_chunks::<2>().0 {
+        let hi = hex_nibble(pair[0])?;
+        let lo = hex_nibble(pair[1])?;
+        decoded.push((hi << 4) | lo);
+    }
+    let text = String::from_utf8(decoded).ok()?;
+    parse_valid_http_url_with_entities(text.trim())
+}
+
+#[inline]
+const fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
 }
 
 fn decode_base64_http_target(candidate: &str) -> Option<Url> {
@@ -594,7 +753,8 @@ fn extract_path_embedded_url(
                 || lower.starts_with("http:%2f%2f")
                 || lower.starts_with("https%3a%2f%2f")
                 || lower.starts_with("http%3a%2f%2f")
-        }) || (endpoint_looks_like_redirector && seg.starts_with("aHR0c"));
+        }) || (endpoint_looks_like_redirector
+            && (seg.starts_with("aHR0c") || seg.starts_with("eyJ") || seg.contains(".eyJ")));
 
         if matched && let Some(target) = decode_embedded_http_url(seg) {
             let target_host_matches = target
@@ -721,4 +881,53 @@ fn proofpoint_run_length(ch: char) -> Option<usize> {
         _ => return None,
     };
     Some(idx + 2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unwraps_cname_bounce_jwt_base64_json_and_hex_targets_safely() {
+        // 1. Substack / ESP Base64URL JSON path redirector
+        let substack = Url::parse(
+            "https://substack.com/redirect/2/eyJlIjoiaHR0cHM6Ly9leGFtcGxlLm9yZy9hcnRpY2xlP3V0bV9zb3VyY2U9bmV3c2xldHRlciZpZD05In0",
+        )
+        .unwrap();
+        let (target1, _) = try_unwrap_redirect(&substack).expect("unwrap substack base64 json");
+        assert_eq!(
+            target1.as_str(),
+            "https://example.org/article?utm_source=newsletter&id=9"
+        );
+
+        // 2. First-party CNAME bounce tracker with JWT payload (`trk.acme.example`)
+        let jwt_cname = Url::parse(
+            "https://trk.acme.example/c?payload=eyJhbGciOiJub25lIn0.eyJ1cmwiOiJodHRwczovL2RvY3MuYWNtZS5leGFtcGxlL2d1aWRlP3V0bV9jYW1wYWlnbj1zcHJpbmcifQ.sig",
+        )
+        .unwrap();
+        let (target2, _) = try_unwrap_redirect(&jwt_cname).expect("unwrap CNAME JWT redirect");
+        assert_eq!(
+            target2.as_str(),
+            "https://docs.acme.example/guide?utm_campaign=spring"
+        );
+
+        // 3. CNAME hex-encoded redirect target (`68747470...`)
+        let hex_target = "https://shop.acme.example/p?id=42"
+            .bytes()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
+        let hex_url = Url::parse(&format!(
+            "https://links.acme.example/click?data={hex_target}"
+        ))
+        .unwrap();
+        let (target3, _) = try_unwrap_redirect(&hex_url).expect("unwrap hex CNAME target");
+        assert_eq!(target3.as_str(), "https://shop.acme.example/p?id=42");
+
+        // 4. Non-bounce regular API endpoint with `?data=` must NOT be unwrapped.
+        let api_url = Url::parse(&format!(
+            "https://api.acme.example/v1/export?data={hex_target}"
+        ))
+        .unwrap();
+        assert!(try_unwrap_redirect(&api_url).is_none());
+    }
 }

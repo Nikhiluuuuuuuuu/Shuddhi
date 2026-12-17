@@ -42,6 +42,9 @@ pub fn dispatch(args: CliArgs) -> Result<()> {
             persist_undo,
             undo_ttl_secs,
             trusted_pack_pubkey,
+            proxy,
+            ohttp_relay,
+            suspicious_ephemeral,
         }) => clean::cmd_config(
             data_dir_override,
             privacy,
@@ -51,6 +54,9 @@ pub fn dispatch(args: CliArgs) -> Result<()> {
             persist_undo,
             undo_ttl_secs,
             trusted_pack_pubkey,
+            proxy,
+            ohttp_relay,
+            suspicious_ephemeral,
         ),
         Some(CliCommand::Memory { action }) => clean::cmd_memory(data_dir_override, action),
         Some(CliCommand::Pack { action }) => pack_broker::cmd_pack(data_dir_override, action),
@@ -79,6 +85,9 @@ pub fn dispatch(args: CliArgs) -> Result<()> {
         Some(CliCommand::LinkBroker { action }) => {
             pack_broker::cmd_link_broker(data_dir_override, action)
         }
+        Some(CliCommand::Sync { action }) => pack_broker::cmd_sync(data_dir_override, action),
+        Some(CliCommand::Policy { action }) => pack_broker::cmd_policy(action),
+        Some(CliCommand::Playground) => clean::cmd_playground(data_dir_override),
     }
 }
 

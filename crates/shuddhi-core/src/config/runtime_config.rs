@@ -3,6 +3,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
+use url::Url;
 
 #[cfg(feature = "native-fs")]
 use crate::atomic_io::{
@@ -64,14 +65,31 @@ pub enum CleaningPreset {
     ShareReady,
 }
 
-/// Per-domain browser & profile routing rule for OS Default-Link Broker mode (e.g., Work vs. Personal).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Browser profile lane selected by OS Default-Link Broker smart routing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum BrowserProfileMode {
+    #[default]
+    Normal,
+    Work,
+    Personal,
+    Ephemeral,
+}
+
+/// Per-domain browser & profile routing rule for OS Default-Link Broker mode (e.g., Work vs. Personal vs. Ephemeral).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DomainBrowserRule {
     pub domain: String,
     #[serde(default)]
     pub browser: Option<String>,
     #[serde(default)]
     pub args: Vec<String>,
+    #[serde(default)]
+    pub profile_mode: Option<BrowserProfileMode>,
+    #[serde(default)]
+    pub profile_name: Option<String>,
+    #[serde(default)]
+    pub ephemeral: bool,
 }
 
 /// Validated, immutable runtime settings for the Shuddhi purification engine and daemon.
@@ -114,10 +132,20 @@ pub struct RuntimeConfig {
     pub global_undo_hotkey: bool,
     /// Optional trusted 64-hex Ed25519 public key used to verify signed `rules.shuddhi` delta packs.
     pub trusted_pack_pubkey_hex: Option<String>,
+    /// Optional SOCKS5 / HTTP proxy URL for zero-IP-leak Clean-Probe resolution (e.g. `socks5h://127.0.0.1:9050`).
+    pub probe_proxy_url: Option<String>,
+    /// Optional Oblivious HTTP (RFC 9458) relay endpoint URL for blind shortlink unwrapping.
+    pub probe_ohttp_relay_url: Option<String>,
+    /// Optional OHTTP target gateway label / authority sent alongside oblivious probes.
+    pub probe_ohttp_gateway: Option<String>,
+    /// Blocks/strips or flags links triggering mixed-script IDN homograph checks under enterprise or strict policy.
+    pub block_homograph_links: bool,
     /// Optional target browser binary or name used when acting as OS Default-Link Broker.
     pub broker_browser: Option<String>,
     /// Extra CLI arguments passed to the target browser (e.g. `--profile-directory=Work`).
     pub broker_browser_args: Vec<String>,
+    /// Route unknown shortlinks or IDN homograph-warned URLs into an ephemeral/private browser window.
+    pub broker_route_suspicious_ephemeral: bool,
     /// Per-domain browser or profile overrides evaluated before the default broker browser.
     pub broker_domain_profiles: Vec<DomainBrowserRule>,
     /// Optional explicit directory for local self-learning memory, PID lock, and logs.
@@ -147,8 +175,13 @@ impl Default for RuntimeConfig {
             paused_apps: Vec::new(),
             global_undo_hotkey: true,
             trusted_pack_pubkey_hex: None,
+            probe_proxy_url: None,
+            probe_ohttp_relay_url: None,
+            probe_ohttp_gateway: None,
+            block_homograph_links: false,
             broker_browser: None,
             broker_browser_args: Vec::new(),
+            broker_route_suspicious_ephemeral: true,
             broker_domain_profiles: Vec::new(),
             data_dir: None,
         }
@@ -204,6 +237,43 @@ impl RuntimeConfig {
                 field: "undo_capacity/cache_capacity".to_owned(),
                 reason: "capacities must be strictly positive".to_owned(),
             });
+        }
+        if let Some(ref proxy_raw) = self.probe_proxy_url {
+            let trimmed = proxy_raw.trim();
+            if !trimmed.is_empty() {
+                let parsed =
+                    Url::parse(trimmed).map_err(|err| ShuddhiError::InvalidConfiguration {
+                        field: "probe_proxy_url".to_owned(),
+                        reason: err.to_string(),
+                    })?;
+                if !matches!(
+                    parsed.scheme(),
+                    "socks5" | "socks5h" | "socks4" | "socks4a" | "http" | "https"
+                ) || parsed.host_str().is_none()
+                {
+                    return Err(ShuddhiError::InvalidConfiguration {
+                        field: "probe_proxy_url".to_owned(),
+                        reason: "must use socks5://, socks5h://, http://, or https:// with a host"
+                            .to_owned(),
+                    });
+                }
+            }
+        }
+        if let Some(ref relay_raw) = self.probe_ohttp_relay_url {
+            let trimmed = relay_raw.trim();
+            if !trimmed.is_empty() {
+                let parsed =
+                    Url::parse(trimmed).map_err(|err| ShuddhiError::InvalidConfiguration {
+                        field: "probe_ohttp_relay_url".to_owned(),
+                        reason: err.to_string(),
+                    })?;
+                if !matches!(parsed.scheme(), "https" | "http") || parsed.host_str().is_none() {
+                    return Err(ShuddhiError::InvalidConfiguration {
+                        field: "probe_ohttp_relay_url".to_owned(),
+                        reason: "must use https:// or http:// with a host".to_owned(),
+                    });
+                }
+            }
         }
         Ok(())
     }
@@ -306,6 +376,9 @@ impl RuntimeConfig {
         })?;
         if let Some(dir) = explicit_data_dir {
             parsed.data_dir = Some(dir.to_path_buf());
+        }
+        if let Ok(Some(policy)) = super::policy::EnterprisePolicy::load_system_policy() {
+            policy.apply_to_config(&mut parsed);
         }
         parsed.validate()?;
         Ok(parsed)

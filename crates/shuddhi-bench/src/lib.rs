@@ -53,8 +53,8 @@ pub struct CategoryMetrics {
     pub breakage: usize,
 }
 
-/// Loads the committed JSON fixture corpus and expands a deterministic 2,400+ URL stratified
-/// real-world benchmark across signed links, OAuth, SPAs, redirects, e-commerce, and social leaks.
+/// Loads the committed JSON fixture corpus and expands a deterministic 10,500+ URL stratified
+/// real-world benchmark across signed links, OAuth, SPAs, CNAME/ESP wrappers, e-commerce, and social leaks.
 ///
 /// Time Complexity:  O(N)
 /// Space Complexity: O(N)
@@ -80,7 +80,7 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
         })
         .collect();
 
-    // Expand deterministic combinatorial matrices across real-world protocol shapes (2,400+ total cases).
+    // 1. Mixed functional + trackers across global/regional/mobile hosts (12 * 10 * 5 * 5 = 3,000 cases).
     let hosts = [
         ("example.org", "article"),
         ("docs.example.co.uk", "guide"),
@@ -88,6 +88,12 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
         ("blog.sub.example.jp", "post"),
         ("forum.example.in", "thread"),
         ("news.example.ca", "story"),
+        ("support.example.fr", "kb"),
+        ("shop.example.com.au", "product"),
+        ("portal.example.com.br", "page"),
+        ("community.example.sg", "topic"),
+        ("help.example.nl", "faq"),
+        ("wiki.example.eu", "entry"),
     ];
     let functional_params = [
         ("id", "49281"),
@@ -98,6 +104,8 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
         ("tab", "overview"),
         ("context", "5"),
         ("ref", "main"),
+        ("view", "grid"),
+        ("version", "2"),
     ];
     let tracker_params = [
         ("utm_source", "newsletter"),
@@ -133,8 +141,8 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
         }
     }
 
-    // Signed URL matrix (must NEVER strip even when marketing params accompany cryptographic sigs).
-    for i in 0..120 {
+    // 2. Cryptographic signed links (250 * 4 = 1,000 cases: AWS SigV4, GCS V4, Azure SAS, Imgix).
+    for i in 0..250 {
         let s3 = format!(
             "https://bucket-{i}.s3.amazonaws.com/obj/file-{i}.bin?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAEXAMPLE%2F20261217%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261217T000000Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=deadbeef{i:08x}&utm_source=portal"
         );
@@ -146,6 +154,42 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
             expect_changed: false,
         });
 
+        let gcs = format!(
+            "https://storage.googleapis.com/bucket-{i}/asset.tar.gz?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=svc%40proj.iam&X-Goog-Date=20261217T000000Z&X-Goog-Expires=600&X-Goog-SignedHeaders=host&X-Goog-Signature=cafe{i:08x}&utm_campaign=dl"
+        );
+        suite.push(BenchCase {
+            id: format!("signed_gcs_{i}"),
+            category: "crypto_signed".to_owned(),
+            input: gcs.clone(),
+            expected: gcs,
+            expect_changed: false,
+        });
+
+        let azure = format!(
+            "https://acct{i}.blob.core.windows.net/data/report-{i}.csv?sv=2024-05-04&sp=r&se=2026-12-31T00:00:00Z&sig=AbCd{i:08x}%3D&fbclid=IwAR2"
+        );
+        suite.push(BenchCase {
+            id: format!("signed_azure_{i}"),
+            category: "crypto_signed".to_owned(),
+            input: azure.clone(),
+            expected: azure,
+            expect_changed: false,
+        });
+
+        let imgix = format!(
+            "https://cdn-{i}.imgix.net/photo-{i}.png?w=800&fit=crop&s=9a8b7c6d{i:08x}&utm_source=gallery"
+        );
+        suite.push(BenchCase {
+            id: format!("signed_imgix_{i}"),
+            category: "crypto_signed".to_owned(),
+            input: imgix.clone(),
+            expected: imgix,
+            expect_changed: false,
+        });
+    }
+
+    // 3. Auth / OIDC / PKCE / Transactional action links (250 * 4 = 1,000 cases).
+    for i in 0..250 {
         let oauth = format!(
             "https://sso.tenant-{i}.example.com/oauth2/authorize?client_id=app_{i}&response_type=code&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&code_challenge=chal_{i}&state=st_{i}&nonce=nc_{i}"
         );
@@ -156,10 +200,45 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
             expected: oauth,
             expect_changed: false,
         });
+
+        let saml = format!(
+            "https://idp.corp-{i}.example.org/saml/sso?SAMLRequest=PHNhbWxw{i:06}&RelayState=rs_{i}"
+        );
+        suite.push(BenchCase {
+            id: format!("oauth_saml_{i}"),
+            category: "auth_oauth".to_owned(),
+            input: saml.clone(),
+            expected: saml,
+            expect_changed: false,
+        });
+
+        let verify = format!(
+            "https://app.example.org/activate?activation_token=tok_{i:08x}&email=user%40example.org&utm_source=onboarding"
+        );
+        suite.push(BenchCase {
+            id: format!("action_activate_{i}"),
+            category: "auth_oauth".to_owned(),
+            input: verify,
+            expected: format!(
+                "https://app.example.org/activate?activation_token=tok_{i:08x}&email=user%40example.org"
+            ),
+            expect_changed: true,
+        });
+
+        let unsub = format!(
+            "https://mail.example.org/unsubscribe?email=user%40example.com&mkt_tok=123-ABC-{i:04}"
+        );
+        suite.push(BenchCase {
+            id: format!("action_unsubscribe_{i}"),
+            category: "auth_oauth".to_owned(),
+            input: unsub.clone(),
+            expected: unsub,
+            expect_changed: false,
+        });
     }
 
-    // Social-graph identity leak & wrapper matrix.
-    for i in 0..120 {
+    // 4. Social-graph identity-leak matrix (300 * 4 = 1,200 cases).
+    for i in 0..300 {
         suite.push(BenchCase {
             id: format!("social_yt_{i}"),
             category: "social_identity_leak".to_owned(),
@@ -180,10 +259,28 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
             ),
             expect_changed: true,
         });
+        suite.push(BenchCase {
+            id: format!("social_ig_{i}"),
+            category: "social_identity_leak".to_owned(),
+            input: format!(
+                "https://www.instagram.com/reel/Cx{i:06}/?igsh=IgToken_{i:06}&utm_source=ig_web_copy_link"
+            ),
+            expected: format!("https://www.instagram.com/reel/Cx{i:06}/"),
+            expect_changed: true,
+        });
+        suite.push(BenchCase {
+            id: format!("social_spotify_{i}"),
+            category: "social_identity_leak".to_owned(),
+            input: format!(
+                "https://open.spotify.com/track/trk{i:08}?si=SpotShare_{i:06}&utm_source=copy-link"
+            ),
+            expected: format!("https://open.spotify.com/track/trk{i:08}"),
+            expect_changed: true,
+        });
     }
 
-    // Redirect wrappers & Amazon regional matrix.
-    for i in 0..120 {
+    // 5. Redirect & bounce wrapper matrix (300 * 4 = 1,200 cases).
+    for i in 0..300 {
         let target_enc =
             format!("https%3A%2F%2Fnews.example.org%2Fitem%2F{i}%3Futm_source%3Dfb%26page%3D2");
         suite.push(BenchCase {
@@ -193,12 +290,39 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
             expected: format!("https://news.example.org/item/{i}?page=2"),
             expect_changed: true,
         });
-        let tld = if i % 3 == 0 {
-            "com"
-        } else if i % 3 == 1 {
-            "co.uk"
-        } else {
-            "de"
+        suite.push(BenchCase {
+            id: format!("wrapper_ddg_{i}"),
+            category: "redirect_unwrapper".to_owned(),
+            input: format!("https://duckduckgo.com/l/?uddg={target_enc}&rut=abcdef{i}"),
+            expected: format!("https://news.example.org/item/{i}?page=2"),
+            expect_changed: true,
+        });
+        suite.push(BenchCase {
+            id: format!("wrapper_google_{i}"),
+            category: "redirect_unwrapper".to_owned(),
+            input: format!("https://www.google.com/url?q={target_enc}&sa=D&ust=1735689600"),
+            expected: format!("https://news.example.org/item/{i}?page=2"),
+            expect_changed: true,
+        });
+        suite.push(BenchCase {
+            id: format!("wrapper_safelinks_{i}"),
+            category: "redirect_unwrapper".to_owned(),
+            input: format!(
+                "https://nam12.safelinks.protection.outlook.com/?url={target_enc}&data=05%7C02%7C&sdata=sig{i}"
+            ),
+            expected: format!("https://news.example.org/item/{i}?page=2"),
+            expect_changed: true,
+        });
+    }
+
+    // 6. Regional e-commerce marketplaces (300 * 4 = 1,200 cases).
+    for i in 0..300 {
+        let tld = match i % 5 {
+            0 => "com",
+            1 => "co.uk",
+            2 => "de",
+            3 => "in",
+            _ => "co.jp",
         };
         suite.push(BenchCase {
             id: format!("amazon_reg_{i}"),
@@ -209,9 +333,138 @@ pub fn build_stratified_suite() -> Vec<BenchCase> {
             expected: format!("https://www.amazon.{tld}/dp/B09XS7J{i:03}?th=1"),
             expect_changed: true,
         });
+        suite.push(BenchCase {
+            id: format!("flipkart_in_{i}"),
+            category: "ecommerce_regional".to_owned(),
+            input: format!(
+                "https://www.flipkart.com/item-{i}/p/itm{i:05}?pid=ACC{i:05}&marketplace=FLIPKART&cmpid=social_{i}"
+            ),
+            expected: format!(
+                "https://www.flipkart.com/item-{i}/p/itm{i:05}?pid=ACC{i:05}"
+            ),
+            expect_changed: true,
+        });
+        suite.push(BenchCase {
+            id: format!("ebay_reg_{i}"),
+            category: "ecommerce_regional".to_owned(),
+            input: format!(
+                "https://www.ebay.{tld}/itm/{i:09}?hash=item{i:04x}&var=423{i:03}&mkcid=1&mkrid=710-123&campid=5338"
+            ),
+            expected: format!("https://www.ebay.{tld}/itm/{i:09}?var=423{i:03}"),
+            expect_changed: true,
+        });
+        suite.push(BenchCase {
+            id: format!("aliexpress_{i}"),
+            category: "ecommerce_regional".to_owned(),
+            input: format!(
+                "https://www.aliexpress.com/item/100500{i:06}.html?sku_id=12000{i:04}&spm=a2g0o.detail.{i}"
+            ),
+            expected: format!(
+                "https://www.aliexpress.com/item/100500{i:06}.html?sku_id=12000{i:04}"
+            ),
+            expect_changed: true,
+        });
+    }
+
+    // 7. CNAME bounce trackers & ESP wrappers + API negative controls (250 * 4 = 1,000 cases).
+    for i in 0..250 {
+        let b64_url = "aHR0cHM6Ly9kb2NzLmV4YW1wbGUub3JnL2d1aWRlP3V0bV9zb3VyY2U9ZXNwJmlkPTk5";
+        suite.push(BenchCase {
+            id: format!("cname_b64_{i}"),
+            category: "cname_and_esp_wrappers".to_owned(),
+            input: format!("https://trk.brand-{i}.example/click?u={b64_url}"),
+            expected: "https://docs.example.org/guide?id=99".to_owned(),
+            expect_changed: true,
+        });
+        let jwt_cname = format!(
+            "https://links.acme-{i}.example/c?payload=eyJhbGciOiJub25lIn0.eyJ1cmwiOiJodHRwczovL2Jsb2cuYWNtZS5leGFtcGxlL3Bvc3QvMT91dG1fY2FtcGFpZ249ZXNwIn0.sig{i}"
+        );
+        suite.push(BenchCase {
+            id: format!("cname_jwt_{i}"),
+            category: "cname_and_esp_wrappers".to_owned(),
+            input: jwt_cname,
+            expected: "https://blog.acme.example/post/1".to_owned(),
+            expect_changed: true,
+        });
+        let sendgrid =
+            format!("https://u{i}.ct.sendgrid.net/ls/click?upn=u001.opaqueCipherToken_{i:05}");
+        // Unknown opaque token on SendGrid remains untouched statically (delegated to probe if hybrid).
+        suite.push(BenchCase {
+            id: format!("esp_opaque_control_{i}"),
+            category: "cname_and_esp_wrappers".to_owned(),
+            input: sendgrid.clone(),
+            expected: sendgrid,
+            expect_changed: false,
+        });
+        let api_non_wrapper = format!(
+            "https://api.example.org/v1/render?data=aHR0cHM6Ly9leGFtcGxlLm9yZw&id={i}&utm_source=sdk"
+        );
+        suite.push(BenchCase {
+            id: format!("api_data_preserved_{i}"),
+            category: "cname_and_esp_wrappers".to_owned(),
+            input: api_non_wrapper,
+            expected: format!(
+                "https://api.example.org/v1/render?data=aHR0cHM6Ly9leGFtcGxlLm9yZw&id={i}"
+            ),
+            expect_changed: true,
+        });
+    }
+
+    // 8. SPA state, fragments, IDN/watermarks & mobile domains (250 * 4 = 1,000 cases).
+    for i in 0..250 {
+        suite.push(BenchCase {
+            id: format!("spa_figma_{i}"),
+            category: "spa_and_idn_hygiene".to_owned(),
+            input: format!(
+                "https://www.figma.com/design/doc{i}/Board?node-id={i}-42&t=Viewport{i}&utm_source=slack"
+            ),
+            expected: format!("https://www.figma.com/design/doc{i}/Board?node-id={i}-42&t=Viewport{i}"),
+            expect_changed: true,
+        });
+        suite.push(BenchCase {
+            id: format!("spa_github_fragment_{i}"),
+            category: "spa_and_idn_hygiene".to_owned(),
+            input: format!(
+                "https://github.com/org/repo-{i}/blob/main/src/lib.rs?utm_medium=chat#L10-L{i}"
+            ),
+            expected: format!("https://github.com/org/repo-{i}/blob/main/src/lib.rs#L10-L{i}"),
+            expect_changed: true,
+        });
+        suite.push(BenchCase {
+            id: format!("idn_punycode_{i}"),
+            category: "spa_and_idn_hygiene".to_owned(),
+            input: format!(
+                "https://xn--mnchen-3ya.de/news/{i}?page=2&utm_source=rss&fbclid=IwAR99"
+            ),
+            expected: format!("https://xn--mnchen-3ya.de/news/{i}?page=2"),
+            expect_changed: true,
+        });
+        suite.push(BenchCase {
+            id: format!("unicode_watermark_{i}"),
+            category: "spa_and_idn_hygiene".to_owned(),
+            input: format!("https://ex\u{200B}ample.org/post/{i}\u{FEFF}?id={i}&utm_campaign=leak"),
+            expected: format!("https://example.org/post/{i}?id={i}"),
+            expect_changed: true,
+        });
     }
 
     suite
+}
+
+/// Extracts a balanced, deterministic stratified sample across every benchmark category for
+/// headless Playwright live/local-matrix browser DOM differential verification.
+///
+/// Time Complexity:  O(N)
+/// Space Complexity: O(K * C) where C = categories, K = per_category
+pub fn export_oracle_sample(suite: &[BenchCase], per_category: usize) -> Vec<BenchCase> {
+    let mut by_cat: BTreeMap<String, Vec<BenchCase>> = BTreeMap::new();
+    for case in suite {
+        let bucket = by_cat.entry(case.category.clone()).or_default();
+        if bucket.len() < per_category.max(1) {
+            bucket.push(case.clone());
+        }
+    }
+    by_cat.into_values().flatten().collect()
 }
 
 /// Evaluates `cases` through Shuddhi (with optional verified `RulePack`) and compares
@@ -509,8 +762,8 @@ mod tests {
     fn urlbench_stratified_suite_achieves_zero_breakage_and_sub_millisecond_p99() {
         let suite = build_stratified_suite();
         assert!(
-            suite.len() >= 2_000,
-            "Expected 2,000+ cases, got {}",
+            suite.len() >= 10_000,
+            "Expected 10,000+ stratified URLBench cases, got {}",
             suite.len()
         );
 

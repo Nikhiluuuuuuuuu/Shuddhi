@@ -868,5 +868,89 @@
     "input": "https://idp.example.org/oauth2/auth?client_id=cli&response_type=code&code_challenge=xyz123&code_challenge_method=S256&state=st99&nonce=nn88",
     "expected": "https://idp.example.org/oauth2/auth?client_id=cli&response_type=code&code_challenge=xyz123&code_challenge_method=S256&state=st99&nonce=nn88",
     "expect_changed": false
+  },
+  {
+    "name": "round8_indian_flipkart_product_preserves_pid_strips_cmpid",
+    "input": "https://www.flipkart.com/laptop-stand/p/itm123abc?pid=ACC123456&lid=LSTACC123&marketplace=FLIPKART&cmpid=content_aff&utm_source=social",
+    "expected": "https://www.flipkart.com/laptop-stand/p/itm123abc?pid=ACC123456",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_indian_amazon_in_preserves_th_psc_strips_tag",
+    "input": "https://www.amazon.in/dp/B09XS7JWHH?th=1&psc=1&pf_rd_r=XYZ99&tag=ind-21&ref_=as_li_ss_tl",
+    "expected": "https://www.amazon.in/dp/B09XS7JWHH?th=1&psc=1",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_apac_aliexpress_preserves_sku_strips_spm",
+    "input": "https://www.aliexpress.com/item/1005006123.html?sku_id=12000035&spm=a2g0o.productlist.main.1.48e2&algo_pvid=98f7c6",
+    "expected": "https://www.aliexpress.com/item/1005006123.html?sku_id=12000035",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_eu_ebay_co_uk_preserves_var_strips_mkcid",
+    "input": "https://www.ebay.co.uk/itm/285123456789?hash=item4261a&var=98765&mkcid=1&mkrid=710-53481-19255-0&campid=5338",
+    "expected": "https://www.ebay.co.uk/itm/285123456789?var=98765",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_azure_sas_storage_untouched",
+    "input": "https://acct.blob.core.windows.net/exports/q4.csv?sv=2024-05-04&ss=b&srt=o&sp=r&se=2026-12-31T00:00:00Z&sig=AbCdEfGh%2B%3D&utm_source=dash",
+    "expected": "https://acct.blob.core.windows.net/exports/q4.csv?sv=2024-05-04&ss=b&srt=o&sp=r&se=2026-12-31T00:00:00Z&sig=AbCdEfGh%2B%3D&utm_source=dash",
+    "expect_changed": false
+  },
+  {
+    "name": "round8_gcs_v4_signed_untouched",
+    "input": "https://storage.googleapis.com/releases-bucket/app.zip?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=sa%40proj.iam&X-Goog-Date=20261217T000000Z&X-Goog-Expires=900&X-Goog-SignedHeaders=host&X-Goog-Signature=deadbeef&utm_medium=dl",
+    "expected": "https://storage.googleapis.com/releases-bucket/app.zip?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=sa%40proj.iam&X-Goog-Date=20261217T000000Z&X-Goog-Expires=900&X-Goog-SignedHeaders=host&X-Goog-Signature=deadbeef&utm_medium=dl",
+    "expect_changed": false
+  },
+  {
+    "name": "round8_cloudinary_signed_untouched",
+    "input": "https://res.cloudinary.com/demo/image/upload/s--Ab12Cd34--/w_600/sample.jpg?utm_campaign=cdn",
+    "expected": "https://res.cloudinary.com/demo/image/upload/s--Ab12Cd34--/w_600/sample.jpg?utm_campaign=cdn",
+    "expect_changed": false
+  },
+  {
+    "name": "round8_substack_base64_json_unwrapped",
+    "input": "https://substack.com/redirect/2/eyJlIjoiaHR0cHM6Ly9leGFtcGxlLm9yZy9wb3N0P3V0bV9zb3VyY2U9bmV3c2xldHRlciZpZD00MiJ9",
+    "expected": "https://example.org/post?id=42",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_cname_jwt_email_bounce_unwrapped",
+    "input": "https://trk.acme.example/c?payload=eyJhbGciOiJub25lIn0.eyJ1cmwiOiJodHRwczovL2RvY3MuYWNtZS5leGFtcGxlL2FwaT91dG1fbWVkaXVtPWVtYWlsJnBhZ2U9MiJ9.sig",
+    "expected": "https://docs.acme.example/api?page=2",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_spotify_si_identity_leak_stripped",
+    "input": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=1a2b3c4d5e6f&utm_source=copy-link",
+    "expected": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_x_twitter_social_share_stripped",
+    "input": "https://x.com/rustlang/status/1840000000000000000?s=20&t=AbCdEf123456",
+    "expected": "https://x.com/rustlang/status/1840000000000000000",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_linkedin_lipi_trackingid_stripped",
+    "input": "https://www.linkedin.com/posts/rust-foundation_news-123?lipi=urn%3Ali%3Apage&trackingId=AbCd123&trk=public_post",
+    "expected": "https://www.linkedin.com/posts/rust-foundation_news-123",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_excalidraw_hash_key_preserved",
+    "input": "https://excalidraw.com/#json=12345,abcdef&utm_source=share",
+    "expected": "https://excalidraw.com/#json=12345,abcdef",
+    "expect_changed": true
+  },
+  {
+    "name": "round8_github_line_range_fragment_preserved",
+    "input": "https://github.com/Nikhiluuuuuuuuu/shuddhi/blob/main/src/lib.rs?utm_source=discord#L10-L25",
+    "expected": "https://github.com/Nikhiluuuuuuuuu/shuddhi/blob/main/src/lib.rs#L10-L25",
+    "expect_changed": true
   }
 ]

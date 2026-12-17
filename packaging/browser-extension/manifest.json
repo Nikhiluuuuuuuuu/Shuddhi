@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Shuddhi Link Companion",
-  "version": "0.3.1",
-  "description": "Zero-latency Chrome/Firefox link purification via declarativeNetRequest pre-flight stripping, shuddhi-core WebAssembly, and desktop Native Messaging sync.",
+  "version": "0.4.0",
+  "description": "Zero-latency Chrome/Firefox link purification via declarativeNetRequest pre-flight stripping, click-hijack/ping content shield, shuddhi-core WebAssembly, and desktop Native Messaging sync.",
   "permissions": [
     "declarativeNetRequest",
     "nativeMessaging",
@@ -14,6 +14,10 @@
     "http://*/*",
     "https://*/*"
   ],
+  "action": {
+    "default_title": "Shuddhi Link Companion",
+    "default_popup": "popup.html"
+  },
   "declarative_net_request": {
     "rule_resources": [
       {
@@ -23,6 +27,20 @@
       }
     ]
   },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content_script.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["wasm/shuddhi_wasm.js", "wasm/shuddhi_wasm_bg.wasm"],
+      "matches": ["http://*/*", "https://*/*"]
+    }
+  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },

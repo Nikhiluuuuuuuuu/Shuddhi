@@ -31,6 +31,10 @@ pub struct DoctorReport {
     pub auto_pause_sensitive_apps: bool,
     pub global_undo_hotkey: bool,
     pub persist_undo_history: bool,
+    pub enterprise_policy: String,
+    pub probe_proxy: String,
+    pub probe_ohttp_relay: String,
+    pub smart_router_rules: usize,
     pub warnings: Vec<String>,
 }
 
@@ -111,6 +115,18 @@ pub fn run_doctor_diagnostics(data_dir_override: Option<&Path>) -> Result<Doctor
         ("not-installed (built-in priors active)".to_owned(), 0)
     };
 
+    let enterprise_policy = match crate::platform::policy_os::load_effective_policy() {
+        Ok(Some(p)) => format!(
+            "active ({})",
+            p.source_description.unwrap_or_else(|| "system".to_owned())
+        ),
+        Ok(None) => "none".to_owned(),
+        Err(err) => {
+            warnings.push(format!("enterprise policy parse error: {err}"));
+            format!("error ({err})")
+        }
+    };
+
     Ok(DoctorReport {
         os: std::env::consts::OS,
         data_dir: dir,
@@ -127,6 +143,16 @@ pub fn run_doctor_diagnostics(data_dir_override: Option<&Path>) -> Result<Doctor
         auto_pause_sensitive_apps: cfg.auto_pause_sensitive_apps,
         global_undo_hotkey: cfg.global_undo_hotkey,
         persist_undo_history: cfg.persist_undo_history,
+        enterprise_policy,
+        probe_proxy: cfg
+            .probe_proxy_url
+            .clone()
+            .unwrap_or_else(|| "direct".to_owned()),
+        probe_ohttp_relay: cfg
+            .probe_ohttp_relay_url
+            .clone()
+            .unwrap_or_else(|| "disabled".to_owned()),
+        smart_router_rules: cfg.broker_domain_profiles.len(),
         warnings,
     })
 }

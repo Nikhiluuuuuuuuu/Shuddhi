@@ -41,7 +41,10 @@ pub fn extract_standalone_url(text: &str) -> Option<UrlSpan> {
             .find(['/', '?', '#'])
             .map(|i| scheme_len_eval + i)?;
         let first_ws = trimmed_eval.find(char::is_whitespace)?;
-        if first_ws < path_or_query_start || !trimmed_eval[path_or_query_start..].contains('=') {
+        let last_ws = trimmed_eval.rfind(char::is_whitespace)?;
+        let after_last_ws_has_param = trimmed_eval[last_ws..].contains('=');
+        let in_text_fragment = trimmed_eval[..last_ws].contains("#:~:text=");
+        if first_ws < path_or_query_start || (!after_last_ws_has_param && !in_text_fragment) {
             return None;
         }
         let head = &trimmed_eval[..path_or_query_start];

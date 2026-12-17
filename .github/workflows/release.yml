@@ -9,7 +9,7 @@ on:
       version:
         description: "Release version (e.g. 0.3.0)"
         required: false
-        default: "0.3.1"
+        default: "0.4.0"
 
 permissions:
   contents: write
@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ github.event.inputs.version || github.ref_name }}"
-          if (-not $v -or $v -eq "main") { $v = "0.3.1" }
+          if (-not $v -or $v -eq "main") { $v = "0.4.0" }
           $v = $v.TrimStart('v')
           "version=$v" >> $env:GITHUB_OUTPUT
       - name: Run Windows workspace test suite
@@ -95,7 +95,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.3.1"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Run macOS workspace test suite
         run: cargo test --workspace --lib --tests --locked
@@ -145,7 +145,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.3.1"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Install Linux desktop & packaging dependencies
         run: |

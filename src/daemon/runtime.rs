@@ -26,6 +26,9 @@ use super::single_instance::{InstanceLockGuard, request_undo};
 /// is available) or falls back cleanly to headless daemon mode on terminal-only Linux hosts.
 pub fn run_hidden_daemon(explicit_data_dir: Option<&Path>, debug_unsafe_raw: bool) -> Result<()> {
     let mut config = RuntimeConfig::load_or_default(explicit_data_dir)?;
+    if let Ok(Some(policy)) = crate::platform::policy_os::load_effective_policy() {
+        policy.apply_to_config(&mut config);
+    }
     config.debug_unsafe_raw |= debug_unsafe_raw;
     let data_dir = config.resolved_data_dir();
     let lock = InstanceLockGuard::acquire(&data_dir)?;
@@ -42,7 +45,10 @@ pub fn run_hidden_daemon(explicit_data_dir: Option<&Path>, debug_unsafe_raw: boo
     let initial_hybrid = config.privacy_mode == PrivacyMode::BalancedHybrid;
     let initial_preset = config.preset;
     let enable_global_hotkey = config.global_undo_hotkey;
-    let cache = LearningCache::load_or_create(&data_dir, config.cache_capacity)?;
+    let mut cache = LearningCache::load_or_create(&data_dir, config.cache_capacity)?;
+    if let Ok(Some(policy)) = crate::platform::policy_os::load_effective_policy() {
+        policy.seed_protected_params(&mut cache);
+    }
     let undo = if config.persist_undo_history {
         UndoHistory::load_or_create_with_ttl(&data_dir, config.undo_capacity, config.undo_ttl_secs)?
     } else {

@@ -1,19 +1,20 @@
 use std::path::Path;
 
 use crate::classifier::{extract_samples_from_corpus, train_asymmetric_calibrated_model};
-use crate::core::config::RuntimeConfig;
+use crate::core::config::{PortableRuleBundle, RuntimeConfig};
 use crate::core::error::{Result, ShuddhiError};
 use crate::engine::CleaningEngine;
 use crate::platform::link_broker::{
     disable_link_broker, enable_link_broker, execute_cleaned_open, link_broker_status,
 };
+use crate::platform::policy_os::load_effective_policy;
 use crate::priors::{
     RulePack, built_in_curated_dnr_rules, ed25519_public_key_from_seed, export_dnr_ruleset_json,
     export_pack_to_dnr_json, parse_external_rules,
 };
 use crate::storage::LearningCache;
 
-use super::super::args::{LinkBrokerAction, PackAction};
+use super::super::args::{LinkBrokerAction, PackAction, PolicyAction, SyncAction, SyncFormatArg};
 use super::resolve_shuddhi_exe;
 
 pub(super) fn cmd_pack(data_dir_override: Option<&Path>, action: PackAction) -> Result<()> {
@@ -257,6 +258,9 @@ pub(super) fn cmd_link_broker(
         LinkBrokerAction::Route {
             domain,
             browser,
+            mode,
+            profile,
+            ephemeral,
             args,
             remove,
         } => {
@@ -270,12 +274,106 @@ pub(super) fn cmd_link_broker(
                         domain: norm.clone(),
                         browser,
                         args,
+                        profile_mode: mode.map(Into::into),
+                        profile_name: profile,
+                        ephemeral,
                     });
                 cfg.save()?;
-                println!("Saved domain browser route for '{norm}'.");
+                println!("Saved smart domain browser route for '{norm}'.");
             } else {
                 cfg.save()?;
                 println!("Removed domain browser route for '{norm}'.");
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn cmd_sync(data_dir_override: Option<&Path>, action: SyncAction) -> Result<()> {
+    let mut cfg = RuntimeConfig::load_or_default(data_dir_override)?;
+    let dir = cfg.resolved_data_dir();
+    let mut cache = LearningCache::load_or_create(&dir, cfg.cache_capacity)?;
+
+    match action {
+        SyncAction::Export { out, format } => {
+            let bundle = PortableRuleBundle::from_runtime_state(&cfg, &cache);
+            let encoded = match format {
+                SyncFormatArg::Toml => bundle.to_toml_string()?,
+                SyncFormatArg::Json => bundle.to_json_string()?,
+            };
+            if let Some(parent) = out.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            crate::core::atomic_io::write_atomic_with_backup(&out, encoded.as_bytes())?;
+            println!(
+                "Exported portable sync bundle ({} user overrides) -> {}",
+                bundle.user_overrides.len(),
+                out.display()
+            );
+        }
+        SyncAction::Import { input } => {
+            let raw =
+                std::fs::read_to_string(&input).map_err(|source| ShuddhiError::StorageIo {
+                    path: input.display().to_string(),
+                    source,
+                })?;
+            let trimmed = raw.trim_start();
+            let bundle = if trimmed.starts_with('{') {
+                PortableRuleBundle::from_json_str(&raw)?
+            } else {
+                PortableRuleBundle::from_toml_str(&raw)?
+            };
+            let policy = load_effective_policy()?;
+            let applied = bundle.apply_to_state(&mut cfg, &mut cache, policy.as_ref())?;
+            cfg.save()?;
+            cache.save()?;
+            println!(
+                "Imported sync bundle ({applied} user overrides applied) from {}",
+                input.display()
+            );
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn cmd_policy(action: PolicyAction) -> Result<()> {
+    match action {
+        PolicyAction::Status { json } => {
+            let policy = load_effective_policy()?;
+            if json {
+                let serialized = serde_json::to_string_pretty(&policy).map_err(|err| {
+                    ShuddhiError::StorageCorruption {
+                        path: "stdout".to_owned(),
+                        reason: err.to_string(),
+                    }
+                })?;
+                println!("{serialized}");
+                return Ok(());
+            }
+            match policy {
+                Some(p) => {
+                    println!("Enterprise MDM Policy: ACTIVE");
+                    if let Some(ref src) = p.source_description {
+                        println!("  Source:             {src}");
+                    }
+                    println!("  Lock User Config:   {}", p.lock_user_overrides);
+                    println!("  Forced Privacy:     {:?}", p.forced_privacy_mode);
+                    println!("  Forced Preset:      {:?}", p.forced_preset);
+                    println!("  Block Homographs:   {:?}", p.block_homograph_links);
+                    println!(
+                        "  Protected Params:   {}",
+                        p.mandatory_protected_params.len()
+                    );
+                    println!(
+                        "  Blocked Domains:    {}",
+                        p.mandatory_blocked_domains.len()
+                    );
+                }
+                None => {
+                    println!("Enterprise MDM Policy: none installed (personal local mode active).");
+                }
             }
         }
     }

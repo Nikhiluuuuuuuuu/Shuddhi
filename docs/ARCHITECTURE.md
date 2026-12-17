@@ -1,17 +1,17 @@
-# Shuddhi Architecture Specification (v0.3.1)
+# Shuddhi Architecture Specification (v0.4.0)
 
-## 1. 6-Crate Cargo Workspace & Clean Boundaries
+## 1. 7-Crate Cargo Workspace & Clean Boundaries
 
-Shuddhi enforces `#![forbid(unsafe_code)]` across all library, rule-compiler, probe, WASM, and benchmark crates (`shuddhi-core`, `shuddhi-rules`, `shuddhi-probe`, `shuddhi-wasm`, `shuddhi-bench`), strictly isolating OS platform APIs (Win32, Cocoa/CoreGraphics, X11/Wayland) inside `src/platform/` and `src/daemon/`:
+Shuddhi enforces `#![forbid(unsafe_code)]` across its core, rules, probe, and WASM crates (`shuddhi-core`, `shuddhi-rules`, `shuddhi-probe`, `shuddhi-wasm`) while cleanly isolating Mozilla UniFFI bindings (`shuddhi-ffi`), the 10k+ benchmark runner (`shuddhi-bench`), and OS platform APIs (Win32, Cocoa/CoreGraphics, X11/Wayland) inside `src/platform/` and `src/daemon/`:
 
 ```text
-Cargo.toml                                 # 6-crate workspace (excludes standalone fuzz/)
+Cargo.toml                                 # 7-crate workspace (excludes standalone fuzz/)
 ├── crates/
 │   ├── shuddhi-core/                      # `#![forbid(unsafe_code)]`, native + wasm32 pure engine
 │   │   ├── atomic_io.rs                   # Crash-safe write-temp -> sync_all -> .bak -> atomic rename
-│   │   ├── config/runtime_config.rs       # Validated PrivacyMode, CleaningPreset, DomainBrowserRule, Broker config
+│   │   ├── config/                        # Validated `runtime_config`, MDM `EnterprisePolicy` (`policy.rs`), TOML/JSON `sync.rs`
 │   │   ├── guardrails/                    # Layer 1: SigV4/GCS/Azure/CloudFront/Imgix/Cloudinary/Stripe/Figma/OAuth
-│   │   ├── unwrapper/                     # Layer 2: Multi-hop redirect/Base64/Proofpoint/SafeLinks/AMP unwrapper
+│   │   ├── unwrapper/                     # Layer 2: Multi-hop redirect/Base64/JWT/Hex/ESP/CNAME/Proofpoint/SafeLinks/AMP
 │   │   ├── features/                      # Layer 3a: Shannon entropy, key morphology, 18-feature stack vector
 │   │   ├── classifier/                    # Layer 3b: Conformal 3-way scorer & F0.25 offline calibrator
 │   │   ├── priors/                        # PSL eTLD+1 domain priors + external rule evaluator trait
@@ -20,9 +20,10 @@ Cargo.toml                                 # 6-crate workspace (excludes standal
 │   │   ├── storage/                       # Atomic LearningCache & bounded RAM-default UndoHistory (TTL)
 │   │   └── pipeline/                      # Modular Layer 5 engine, context_builder, param_evaluator, share_canonicalizer
 │   ├── shuddhi-rules/                     # `#![forbid(unsafe_code)]`, audited `ed25519-dalek`, ClearURLs/Brave/AdGuard compiler, MV3 DNR exporter
-│   ├── shuddhi-probe/                     # `#![forbid(unsafe_code)]`, DNS/SSRF firewall, 64 KB <head> parser, SimHash Clean-Probe
-│   ├── shuddhi-wasm/                      # `#![forbid(unsafe_code)]`, `wasm-bindgen` bindings for browser extension
-│   └── shuddhi-bench/                     # `#![forbid(unsafe_code)]`, 2,065-URL stratified URLBench & baseline comparator
+│   ├── shuddhi-probe/                     # `#![forbid(unsafe_code)]`, DNS/SSRF firewall, SOCKS5h + RFC 9292/9458 OHTTP (`oblivious.rs`), SimHash Clean-Probe
+│   ├── shuddhi-wasm/                      # `#![forbid(unsafe_code)]`, `wasm-bindgen` bindings for browser extension & npm
+│   ├── shuddhi-ffi/                       # Mozilla UniFFI (`0.33`) + C-ABI JSON bridge for iOS/Android & Python SDK
+│   └── shuddhi-bench/                     # 10,759-URL stratified URLBench & baseline comparator (+ Playwright differential oracle)
 ├── src/
 │   ├── lib.rs & main.rs                   # Unified `shuddhi` desktop binary (Tray, Daemon, CLI, Native Host, Link Broker)
 │   ├── engine.rs                          # Thread-safe `CleaningEngine` uniting cache, rule packs, and async verification
@@ -31,14 +32,16 @@ Cargo.toml                                 # 6-crate workspace (excludes standal
 │   │   └── handlers/                      # Cohesive subcommand handlers (`service`, `clean`, `pack_broker`)
 │   ├── daemon/                            # Split actors: `runtime`, `clipboard_processor`, `probe_worker`, `daemon_log`, `single_instance`
 │   └── platform/
+│       ├── policy_os.rs                   # Windows HKLM/HKCU `Software\Policies\Shuddhi` Registry & admin TOML policy loader
 │       ├── autostart/                     # Windows HKCU Run + AUMID, macOS LaunchAgent, Linux systemd (`graphical-session.target`)
-│       ├── clipboard/                     # Privacy MIME guards, HTML href cleaner/spoof check, Win32/macOS/wl-clipboard-rs Wayland
-│       ├── link_broker/                   # Cohesive `discovery` & OS `registry` modules for HTTP/HTTPS click interception
-│       ├── notifications/                 # Native WinRT toasts (`Undo`), macOS notifications, Linux D-Bus transient alerts
-│       ├── tray/                          # `tao` + `tray-icon` `@2x` HiDPI icons + pure-black `softbuffer`+`fontdue` `stats_popup`
+│       ├── clipboard/                     # Privacy MIME guards, HTML href cleaner/spoof check, `qr_scanner.rs` (`rqrr`), Win32/macOS/`wl-clipboard-rs`
+│       ├── link_broker/                   # Smart Work/Personal/Ephemeral router (`discovery`, `registry`, suspicious warning isolation)
+│       ├── notifications/                 # Native WinRT toasts (`Undo`), macOS banner + shortcut subtitle, Linux D-Bus transient alerts
+│       ├── tray/                          # `tao` + `tray-icon` `@2x` HiDPI/Retina templates + taskbarless Win32 owner `stats_popup`
 │       ├── foreground_app.rs              # Active IDE/terminal/password-manager focus detection for auto-pause
 │       └── hotkey.rs                      # Global Undo shortcut listener (`Ctrl+Shift+Z` / `Cmd+Shift+Z`)
-└── fuzz/                                  # Standalone `cargo-fuzz` harness over `shuddhi-core` and `shuddhi-probe`
+├── mobile/ & packages/                    # iOS (Swift) & Android (Kotlin) UniFFI apps, Python SDK, `@shuddhi/wasm` npm package
+└── fuzz/                                  # Standalone `cargo-fuzz` harness with 9/9 untrusted-input parser targets
 ```
 
 ## 2. Complexity Guarantees

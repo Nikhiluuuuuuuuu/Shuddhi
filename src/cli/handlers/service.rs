@@ -195,6 +195,10 @@ pub(super) fn cmd_doctor(data_dir_override: Option<&Path>, json: bool) -> Result
     println!("  App Auto-Pause:   {}", report.auto_pause_sensitive_apps);
     println!("  Global Hotkey:    {}", report.global_undo_hotkey);
     println!("  Persist Undo:     {}", report.persist_undo_history);
+    println!("  Enterprise MDM:   {}", report.enterprise_policy);
+    println!("  Probe Proxy:      {}", report.probe_proxy);
+    println!("  OHTTP Relay:      {}", report.probe_ohttp_relay);
+    println!("  Router Profiles:  {}", report.smart_router_rules);
     if !report.warnings.is_empty() {
         println!("\nWarnings:");
         for warn in &report.warnings {

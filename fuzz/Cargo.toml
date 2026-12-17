@@ -12,8 +12,10 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 url = "2.5"
+shuddhi = { path = ".." }
 shuddhi-core = { path = "../crates/shuddhi-core" }
 shuddhi-probe = { path = "../crates/shuddhi-probe" }
+shuddhi-rules = { path = "../crates/shuddhi-rules" }
 
 [[bin]]
 name = "url_scanner"
@@ -39,6 +41,41 @@ bench = false
 [[bin]]
 name = "canonical_parser"
 path = "fuzz_targets/canonical_parser.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "html_cleaner"
+path = "fuzz_targets/html_cleaner.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hygiene"
+path = "fuzz_targets/hygiene.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rules_parser"
+path = "fuzz_targets/rules_parser.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rule_pack"
+path = "fuzz_targets/rule_pack.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "native_host"
+path = "fuzz_targets/native_host.rs"
 test = false
 doc = false
 bench = false

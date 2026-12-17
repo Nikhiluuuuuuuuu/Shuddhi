@@ -1,12 +1,14 @@
 pub mod html_cleaner;
 pub mod memory_clipboard;
 pub mod privacy_guard;
+pub mod qr_scanner;
 pub mod watcher;
 pub mod wayland;
 
 use std::thread;
 use std::time::Duration;
 
+use clipboard_rs::common::RustImage;
 use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext, ContentFormat};
 
 use crate::core::error::{Result, ShuddhiError};
@@ -14,6 +16,9 @@ use crate::core::error::{Result, ShuddhiError};
 pub use html_cleaner::{clean_html_hyperlinks, inspect_html_hyperlink_spoofs};
 pub use memory_clipboard::InMemoryClipboard;
 pub use privacy_guard::should_skip_clipboard_item;
+pub use qr_scanner::{
+    QrUrlDetection, RgbaImageFrame, decode_qr_urls_from_rgba, inspect_rgba_qr_urls,
+};
 pub use watcher::{ClipboardWatcherGuard, spawn_clipboard_watcher};
 pub use wayland::{WaylandDataControlStatus, probe_wayland_data_control};
 
@@ -47,6 +52,12 @@ pub trait ClipboardBackend: Send + Sync {
 
     fn sequence_number(&self) -> Option<u64> {
         None
+    }
+
+    /// Reads an RGBA bitmap from the clipboard strictly for non-destructive QR URL inspection
+    /// when the clipboard holds an image instead of text.
+    fn read_image_rgba(&self) -> Result<Option<RgbaImageFrame>> {
+        Ok(None)
     }
 }
 
@@ -193,5 +204,34 @@ impl ClipboardBackend for SystemClipboard {
         {
             None
         }
+    }
+
+    fn read_image_rgba(&self) -> Result<Option<RgbaImageFrame>> {
+        let Ok(ctx) = ClipboardContext::new() else {
+            return Ok(None);
+        };
+        if let Ok(formats) = ctx.available_formats()
+            && should_skip_clipboard_item(&formats, |fmt| ctx.get_buffer(fmt).ok())
+        {
+            return Ok(None);
+        }
+        if !ctx.has(ContentFormat::Image) {
+            return Ok(None);
+        }
+        let Ok(img) = ctx.get_image() else {
+            return Ok(None);
+        };
+        let (width, height) = img.get_size();
+        if width == 0 || height == 0 || width > 2048 || height > 2048 {
+            return Ok(None);
+        }
+        let Ok(rgba_img) = img.to_rgba8() else {
+            return Ok(None);
+        };
+        Ok(Some(RgbaImageFrame {
+            width,
+            height,
+            rgba: rgba_img.into_raw(),
+        }))
     }
 }

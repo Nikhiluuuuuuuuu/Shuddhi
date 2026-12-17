@@ -7,7 +7,7 @@ Unicode True
 !include "MUI2.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.3.1"
+  !define APP_VERSION "0.4.0"
 !endif
 !ifndef APP_ARCH
   !define APP_ARCH "x64"

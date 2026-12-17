@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shuddhi</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="card">
+      <header class="hdr">
+        <div class="brand">
+          <span class="dot" id="status-dot"></span>
+          <span class="title">Shuddhi</span>
+        </div>
+        <span class="badge" id="engine-status">WASM + DNR</span>
+      </header>
+
+      <div class="grid">
+        <div class="tile">
+          <div class="num" id="stat-cleaned">0</div>
+          <div class="lbl">Cleaned</div>
+        </div>
+        <div class="tile">
+          <div class="num" id="stat-trackers">0</div>
+          <div class="lbl">Trackers</div>
+        </div>
+        <div class="tile">
+          <div class="num" id="stat-beacons">0</div>
+          <div class="lbl">Pings</div>
+        </div>
+        <div class="tile">
+          <div class="num" id="stat-overrides">0</div>
+          <div class="lbl">Kept</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <select id="preset-select" aria-label="Cleaning Preset">
+          <option value="balanced">Balanced (Default)</option>
+          <option value="conservative">Conservative</option>
+          <option value="strict">Strict</option>
+          <option value="share_ready">Share-Ready</option>
+        </select>
+        <button id="copy-clean-btn" type="button">Copy Clean URL</button>
+      </div>
+
+      <footer class="ftr">
+        <label class="toggle">
+          <input type="checkbox" id="hover-toggle" checked />
+          <span>Hover shield</span>
+        </label>
+        <span class="native" id="native-status">Desktop: Offline</span>
+      </footer>
+    </main>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>

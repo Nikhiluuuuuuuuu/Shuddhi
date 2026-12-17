@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shuddhi"
+version = "0.4.0"
+description = "Zero-config intelligent URL tracker purifier, CNAME/email wrapper decoder, and privacy SDK powered by Rust (shuddhi-ffi)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Nikhil Sai Pagidimarri", email = "nikhilsai384@gmail.com" }]
+keywords = ["privacy", "url", "anti-tracking", "sanitizer", "security"]
+
+[project.urls]
+Homepage = "https://github.com/Nikhiluuuuuuuuu/shuddhi"
+Repository = "https://github.com/Nikhiluuuuuuuuu/shuddhi"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["shuddhi*"]

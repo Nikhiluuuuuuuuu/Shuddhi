@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.3.1}"
+VERSION="${1:-0.4.0}"
 VERSION="${VERSION#v}"
 TARGET="${2:-}"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -61,7 +61,8 @@ if command -v sips >/dev/null 2>&1; then
 fi
 
 if command -v codesign >/dev/null 2>&1; then
-  codesign --force --deep --sign - "$APP_BUNDLE" || true
+  SIGN_ID="${APPLE_DEV_ID_IDENTITY:--}"
+  codesign --force --deep --options runtime --entitlements "$REPO_ROOT/packaging/macos/entitlements.plist" --sign "$SIGN_ID" "$APP_BUNDLE" || true
 fi
 
 STAGE_DIR="$DIST_DIR/macos_stage_${ARCH_LABEL}"

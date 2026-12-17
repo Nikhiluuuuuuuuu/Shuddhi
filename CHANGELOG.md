@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+### Added
+- **Universal Mobile, Python & npm SDKs (`crates/shuddhi-ffi`, `packages/`):** Added the 7th workspace crate `shuddhi-ffi` exposing Mozilla UniFFI (`0.33`) Swift/Kotlin bindings and C-ABI JSON entrypoints (`shuddhi_clean_url_json`, `shuddhi_clean_text_json`), alongside iOS Share Sheet / Safari Extension / Shortcuts companions (`mobile/ios/`), Android Link Broker / Share Target / Quick Settings tile (`mobile/android/`), the `shuddhi` Python SDK (`packages/python/`), and `@shuddhi/wasm` npm package (`packages/npm/`).
+- **Zero-IP-Leak Oblivious Probing (`crates/shuddhi-probe/src/oblivious.rs`):** Added SOCKS5h/Tor/HTTP proxy support (`--proxy` with remote DNS deferral) and RFC 9292 BHTTP / RFC 9458 Oblivious HTTP relay (`--ohttp-relay`) so resolving cloaked shortlinks never leaks the user's IP to trackers.
+- **Adversarial CNAME/ESP Unwrapping & Non-Destructive Clipboard QR Scanner:** Decodes offline JWT, Base64JSON (`eyJ`), Hex (`68747470`), ESP click gateways (`sendgrid.net`, `hubspotlinks.com`, `list-manage.com`, `substack.com/redirect`), and first-party CNAME trackers (`trk.*`, `links.*`, `email.*`); scans RGBA clipboard images up to `2048×2048` via `rqrr` (`src/platform/clipboard/qr_scanner.rs`) without overwriting images.
+- **Cross-OS Smart Browser Router & Launchers:** Upgraded `link_broker` for Work / Personal / Ephemeral browser profile routing with automatic ephemeral isolation for suspicious homograph/shortlink warnings, added `shuddhi playground`, and shipped plugins for Raycast, Alfred, PowerToys Run, Rofi/Vicinae, and Git `prepare-commit-msg` hooks (`packaging/launchers/`).
+- **Enterprise MDM Policy Layer & Portable Rule Sync:** Added read-only admin policy enforcement (`EnterprisePolicy` TOML + Windows `HKLM`/`HKCU` `Software\Policies\Shuddhi` Registry GPOs) and TOML/JSON rule-override export/import (`shuddhi sync`, `shuddhi policy`).
+- **10,759-URL Benchmark, `proptest` Invariants, Playwright Oracle & 9/9 Fuzz Coverage:** Scaled `shuddhi-bench` to `10,759` stratified real-world URLs (**100.00% precision**, **100.00% recall**, **$F_{0.25} = 1.0000$**, **0.00% breakage**), added `proptest` mathematical invariants (idempotency, RFC 3986 validity, OAuth/SigV4 immutability, 100 KB linear bounds), added a headless Playwright + local-matrix DOM differential oracle (`.github/workflows/weekly-playwright-oracle.yml`), and added the 5 remaining `cargo-fuzz` targets (`html_cleaner`, `hygiene`, `rules_parser`, `rule_pack`, `native_host`).
+- **Upgraded MV3 Extension Shield & Launch Packaging:** Expanded built-in `declarativeNetRequest` rules (`rules_dnr.json`), added `content_script.js` (`<a ping>` stripping, click-hijack `href` locking, `sendBeacon` scrub, hover badge) and pure-black `popup.{html,css,js}`, plus AUR `PKGBUILD`, `build_appimage.sh`, and macOS hardened-runtime `entitlements.plist`.
+
+### Fixed & Changed
+- **Windows Tray Taskbar-Tab Fix & Clippy Compliance:** Attached `StatsPopup` to a hidden Win32 `STATIC` tool-window owner (`with_skip_taskbar(true)` + `WS_EX_TOOLWINDOW & !WS_EX_APPWINDOW`) so clicking the tray icon opens cleanly as a floating stats box rather than a Windows taskbar tab, and fixed `clippy::items-after-test-module`.
+- **macOS `@2x` Monochrome Template Icons & Notification Polish:** Added `36×36` (`18pt @2x`) pure-black anti-aliased Retina menu bar template icons, `NSUserNotificationAlertStyle = banner` in `Info.plist`, Undo shortcut subtitles in macOS notifications, and hardened-runtime signing in `build_pkg.sh`.
+
 ## [0.3.1] - 2026-12-17
 
 ### Changed
@@ -59,7 +74,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Tolerant RFC & Dual-Zone Parsing:** Preserves UTF-8, Punycode, IPv6, valueless flags (`?verbose`), OData `$` params, array brackets, matrix `;color=` params (while stripping `;jsessionid=`), SPA `#/...?` hash-route queries, scroll-to-text highlights (`#:~:text=`), and unescaped spaces/pipes/brackets.
 - **Native Installers & Packages Across All Platforms:** Windows NSIS setup EXE & portable ZIP (`x64`, `arm64`), macOS Universal `.pkg` & `.tar.gz` (`arm64` + `x64`), and Linux `.deb`, `.rpm`, and portable `.tar.gz` (`x64`, `arm64`).
 
-[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.1.0...v0.2.0

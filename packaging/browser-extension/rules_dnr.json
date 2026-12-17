@@ -8,29 +8,112 @@
               "__hsfp",
               "__hssc",
               "__hstc",
+              "__s",
+              "_bta_c",
+              "_bta_tid",
+              "_ga",
+              "_gac",
+              "_gl",
               "_hsenc",
               "_hsmi",
+              "_ke",
+              "_kx",
+              "_openstat",
+              "at_campaign",
+              "at_medium",
+              "br_t",
+              "cjdata",
+              "cjevent",
+              "cmpid",
               "dclid",
+              "epik",
               "fbclid",
               "gbraid",
               "gclid",
+              "gclsrc",
+              "guccounter",
+              "guce_referrer",
+              "guce_referrer_sig",
+              "hsa_acc",
+              "hsa_ad",
+              "hsa_cam",
+              "hsa_grp",
+              "hsa_kw",
+              "hsa_mt",
+              "hsa_net",
+              "hsa_src",
+              "hsa_tgt",
+              "hsa_ver",
+              "icid",
               "igsh",
               "igshid",
+              "irclickid",
+              "itscg",
+              "itsct",
+              "li_fat_id",
               "mc_cid",
               "mc_eid",
               "mkt_tok",
+              "ml_subscriber",
+              "ml_subscriber_hash",
               "msclkid",
+              "mtm_campaign",
+              "mtm_cid",
+              "mtm_content",
+              "mtm_group",
+              "mtm_keyword",
+              "mtm_medium",
+              "mtm_source",
+              "ns_campaign",
+              "ns_fee",
+              "ns_linkname",
+              "ns_mchannel",
+              "ns_source",
+              "oly_anon_id",
+              "oly_enc_id",
+              "pk_campaign",
+              "pk_content",
+              "pk_kwd",
+              "pk_medium",
+              "pk_source",
+              "pp",
+              "rb_clickid",
+              "sccid",
+              "sclid",
+              "scm",
+              "spm",
               "srsltid",
+              "sscid",
+              "stm_campaign",
+              "stm_content",
+              "stm_medium",
+              "stm_source",
+              "stm_term",
               "ttclid",
               "twclid",
               "utm_campaign",
+              "utm_cid",
               "utm_content",
+              "utm_creative_format",
               "utm_id",
+              "utm_marketing_tactic",
               "utm_medium",
+              "utm_name",
+              "utm_pubreferrer",
+              "utm_reader",
               "utm_source",
+              "utm_source_platform",
+              "utm_swu",
               "utm_term",
+              "vero_conv",
+              "vero_id",
+              "vmcid",
               "wbraid",
-              "yclid"
+              "wickedid",
+              "xtor",
+              "yclid",
+              "ysclid",
+              "zanpid"
             ]
           }
         }
@@ -60,8 +143,16 @@
         "transform": {
           "queryTransform": {
             "removeParams": [
-              "lipi",
-              "trackingid"
+              "aff_fcid",
+              "aff_fsk",
+              "aff_platform",
+              "algo_exp_id",
+              "algo_pvid",
+              "curpageloguid",
+              "pdp_ext_f",
+              "pdp_npi",
+              "spm",
+              "utparam-url"
             ]
           }
         }
@@ -70,7 +161,7 @@
     },
     "condition": {
       "requestDomains": [
-        "linkedin.com"
+        "aliexpress.com"
       ],
       "resourceTypes": [
         "main_frame",
@@ -86,6 +177,457 @@
         "transform": {
           "queryTransform": {
             "removeParams": [
+              "keywords",
+              "pf_rd_p",
+              "pf_rd_r",
+              "qid",
+              "ref",
+              "ref_",
+              "sr",
+              "tag"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "amazon.co.jp"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 3,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "keywords",
+              "pd_rd_r",
+              "pd_rd_w",
+              "pd_rd_wg",
+              "pf_rd_p",
+              "pf_rd_r",
+              "qid",
+              "ref",
+              "ref_",
+              "sr",
+              "tag"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "amazon.co.uk"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 4,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "crid",
+              "dib",
+              "dib_tag",
+              "keywords",
+              "pd_rd_r",
+              "pd_rd_w",
+              "pd_rd_wg",
+              "pf_rd_p",
+              "pf_rd_r",
+              "qid",
+              "ref",
+              "ref_",
+              "sprefix",
+              "sr",
+              "tag"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "amazon.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 5,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "keywords",
+              "pd_rd_r",
+              "pd_rd_w",
+              "pd_rd_wg",
+              "pf_rd_p",
+              "pf_rd_r",
+              "qid",
+              "ref",
+              "ref_",
+              "sr",
+              "tag"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "amazon.de"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 6,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "keywords",
+              "pd_rd_r",
+              "pd_rd_w",
+              "pd_rd_wg",
+              "pf_rd_p",
+              "pf_rd_r",
+              "qid",
+              "ref",
+              "ref_",
+              "sr",
+              "tag"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "amazon.in"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 7,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "buvid",
+              "from_spmid",
+              "share_medium",
+              "share_session_id",
+              "share_source",
+              "spm_id_from",
+              "vd_source"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "bilibili.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 8,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "_trkparms",
+              "_trksid",
+              "amdata",
+              "campid",
+              "customid",
+              "mkcid",
+              "mkevt",
+              "mkrid",
+              "siteid",
+              "toolid"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "ebay.co.uk"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 9,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "_trkparms",
+              "_trksid",
+              "amdata",
+              "campid",
+              "customid",
+              "itmmeta",
+              "mkcid",
+              "mkevt",
+              "mkrid",
+              "siteid",
+              "toolid"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "ebay.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 10,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "mibextid",
+              "sfnsn"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "facebook.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 11,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "cmpid",
+              "fm",
+              "iid",
+              "lid",
+              "marketplace",
+              "otracker",
+              "otracker1",
+              "ppn",
+              "ppt",
+              "srno",
+              "ssid",
+              "store"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "flipkart.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 12,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "igsh",
+              "igshid"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "instagram.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 13,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "licu",
+              "lipi",
+              "midsig",
+              "midtoken",
+              "rcm",
+              "trackingid",
+              "trk",
+              "trkinfo"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "linkedin.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 14,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "gi",
+              "sk",
+              "source"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "medium.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 15,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "smid",
+              "smtyp"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "nytimes.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 16,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "dlsi",
+              "nd",
               "si"
             ]
           }
@@ -102,7 +644,7 @@
         "sub_frame"
       ]
     },
-    "id": 3,
+    "id": 17,
     "priority": 2
   },
   {
@@ -111,6 +653,10 @@
         "transform": {
           "queryTransform": {
             "removeParams": [
+              "correlation_id",
+              "rdt",
+              "ref_campaign",
+              "ref_source",
               "share_id"
             ]
           }
@@ -127,7 +673,7 @@
         "sub_frame"
       ]
     },
-    "id": 4,
+    "id": 18,
     "priority": 2
   },
   {
@@ -136,6 +682,127 @@
         "transform": {
           "queryTransform": {
             "removeParams": [
+              "isfreemail",
+              "open_app",
+              "publication_id",
+              "r",
+              "showwelcomeonshare",
+              "triedredirect"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "substack.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 19,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "igsh",
+              "slof",
+              "xmt"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "threads.net"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 20,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "_r",
+              "_t",
+              "checksum",
+              "is_from_webapp",
+              "sec_uid",
+              "sender_device",
+              "share_app_id",
+              "tt_from"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "tiktok.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 21,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "cxt",
+              "ref_src",
+              "ref_url",
+              "s",
+              "t"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "twitter.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 22,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "cxt",
+              "ref_src",
+              "ref_url",
               "s",
               "t"
             ]
@@ -153,7 +820,7 @@
         "sub_frame"
       ]
     },
-    "id": 5,
+    "id": 23,
     "priority": 2
   },
   {
@@ -162,6 +829,7 @@
         "transform": {
           "queryTransform": {
             "removeParams": [
+              "feature",
               "si"
             ]
           }
@@ -178,7 +846,7 @@
         "sub_frame"
       ]
     },
-    "id": 6,
+    "id": 24,
     "priority": 2
   },
   {
@@ -187,6 +855,9 @@
         "transform": {
           "queryTransform": {
             "removeParams": [
+              "ab_channel",
+              "feature",
+              "kw",
               "si"
             ]
           }
@@ -203,7 +874,7 @@
         "sub_frame"
       ]
     },
-    "id": 7,
+    "id": 25,
     "priority": 2
   }
 ]

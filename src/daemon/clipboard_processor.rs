@@ -9,12 +9,13 @@ use crate::core::error::Result;
 use crate::core::model::TextCleaningOutcome;
 use crate::engine::CleaningEngine;
 use crate::platform::clipboard::{
-    ClipboardBackend, clean_html_hyperlinks, inspect_html_hyperlink_spoofs,
+    ClipboardBackend, clean_html_hyperlinks, inspect_html_hyperlink_spoofs, inspect_rgba_qr_urls,
 };
 use crate::platform::foreground_app::{active_foreground_app, is_sensitive_or_dev_app};
 use crate::platform::notifications::{
     NotificationPayload, Notifier, extract_clean_host, format_cleaned_notification, middle_truncate,
 };
+use crate::platform::policy_os::load_effective_policy;
 use crate::platform::tray::{TrayLoopEvent, TraySharedState};
 use crate::storage::{LearnedSource, LearnedVerdict, LearningCache, UndoHistory, UndoRecord};
 use crate::verifier::is_probable_shortlink;
@@ -85,6 +86,7 @@ pub struct ClipboardProcessor<C: ClipboardBackend + 'static, N: Notifier + 'stat
     pub(crate) notifier: Arc<N>,
     pub(crate) undo_history: Arc<Mutex<UndoHistory>>,
     pub(crate) last_observed: Option<ClipboardDigest>,
+    pub(crate) last_qr_hash: Option<u64>,
     pub(crate) last_written: Arc<Mutex<Option<ClipboardDigest>>>,
     pub(crate) paused: bool,
     pub(crate) last_app_paused: Option<String>,
@@ -128,6 +130,7 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
             notifier,
             undo_history: undo_shared,
             last_observed: None,
+            last_qr_hash: None,
             last_written,
             paused: false,
             last_app_paused: None,
@@ -284,6 +287,7 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
             return Ok(None);
         }
         let Some(current) = snapshot.text else {
+            self.try_inspect_qr_clipboard();
             return Ok(None);
         };
 
@@ -388,6 +392,24 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
         for w in html_warnings {
             if !outcome.security_warnings.contains(&w) {
                 outcome.security_warnings.push(w);
+            }
+        }
+
+        if let Ok(Some(policy)) = load_effective_policy() {
+            for rep in &outcome.reports {
+                if let Ok(parsed) = Url::parse(&rep.cleaned_url)
+                    && let Some(host) = parsed.host_str()
+                    && policy.is_domain_blocked(host)
+                {
+                    let blocked_warn = crate::core::model::SecurityWarning {
+                        kind: crate::core::model::SecurityWarningKind::PunycodeSpoof,
+                        host: host.to_owned(),
+                        summary: format!("Enterprise policy flags blocked domain '{host}'"),
+                    };
+                    if !outcome.security_warnings.contains(&blocked_warn) {
+                        outcome.security_warnings.push(blocked_warn);
+                    }
+                }
             }
         }
 
@@ -551,6 +573,41 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
 
     pub fn engine(&self) -> &CleaningEngine {
         &self.engine
+    }
+
+    fn try_inspect_qr_clipboard(&mut self) {
+        if self.paused || self.refresh_foreground_pause().is_some() {
+            return;
+        }
+        let Ok(Some(frame)) = self.clipboard.read_image_rgba() else {
+            return;
+        };
+        let digest = fnv1a_bytes(&frame.rgba) ^ ((frame.width as u64) << 32) ^ frame.height as u64;
+        if self.last_qr_hash == Some(digest) {
+            return;
+        }
+        self.last_qr_hash = Some(digest);
+
+        let hits = inspect_rgba_qr_urls(&frame, &self.engine);
+        if hits.is_empty() || self.engine.config.notification_policy == NotificationPolicy::Silent {
+            return;
+        }
+        if let Some(hit) = hits.first() {
+            let host = extract_clean_host(&hit.cleaned_url).unwrap_or_else(|| "QR link".to_owned());
+            if !hit.security_warnings.is_empty() {
+                let _ = self.notifier.notify(&NotificationPayload::new(
+                    format!("QR security warning · {host}"),
+                    hit.security_warnings[0].summary.clone(),
+                    Some("Scanned locally from clipboard image".to_owned()),
+                ));
+            } else if hit.changed {
+                let _ = self.notifier.notify(&NotificationPayload::new(
+                    format!("QR URL detected · {host}"),
+                    middle_truncate(&hit.cleaned_url, 64),
+                    Some("Clean link preview from clipboard QR".to_owned()),
+                ));
+            }
+        }
     }
 }
 

@@ -1,0 +1,10 @@
+{
+  "ID": "D7F3C91B4E5A4F109E4123456789ABCD",
+  "ActionKeyword": "sh",
+  "Name": "Shuddhi",
+  "Description": "Clean tracking URLs via shuddhi CLI (`sh <url>`) and copy clean URL to Windows clipboard",
+  "Author": "Nikhil Sai Pagidimarri",
+  "Version": "0.4.0",
+  "Website": "https://github.com/Nikhiluuuuuuuuu/shuddhi",
+  "ExecuteFileName": "Community.PowerToys.Run.Plugin.Shuddhi.dll"
+}

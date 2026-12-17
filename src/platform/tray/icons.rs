@@ -3,11 +3,11 @@ use tray_icon::Icon;
 use crate::core::error::{Result, ShuddhiError};
 
 #[cfg(target_os = "macos")]
-const TRAY_ICON_SIZE: u32 = 32;
+const TRAY_ICON_SIZE: u32 = 36;
 #[cfg(target_os = "macos")]
-const ACTIVE_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_active_32.rgba");
+const ACTIVE_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_macos_template_36.rgba");
 #[cfg(target_os = "macos")]
-const PAUSED_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_paused_32.rgba");
+const PAUSED_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_macos_paused_36.rgba");
 
 #[cfg(not(target_os = "macos"))]
 const TRAY_ICON_SIZE: u32 = 64;

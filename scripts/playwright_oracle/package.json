@@ -1,0 +1,14 @@
+{
+  "name": "shuddhi-playwright-oracle",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Live-web & local-matrix headless Playwright differential oracle verifying Shuddhi zero-breakage invariants.",
+  "scripts": {
+    "oracle:local": "node oracle.mjs --mode local-matrix",
+    "oracle:live": "node oracle.mjs --mode live-web --out ../../docs/oracle_report.json"
+  },
+  "dependencies": {
+    "playwright": "^1.52.0"
+  }
+}

@@ -1,11 +1,21 @@
 use std::env;
 use std::path::{Path, PathBuf};
 
-use crate::core::config::RuntimeConfig;
+use crate::core::config::{BrowserProfileMode, DomainBrowserRule, RuntimeConfig};
 use crate::core::error::{Result, ShuddhiError};
 use crate::priors::domain_priors::host_is_or_subdomain;
 
 use super::BrowserCandidate;
+
+/// Fully resolved smart-router destination (binary, CLI profile/private flags, and lane metadata).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedBrowserTarget {
+    pub path: PathBuf,
+    pub args: Vec<String>,
+    pub profile_mode: BrowserProfileMode,
+    pub ephemeral: bool,
+    pub route_reason: String,
+}
 
 /// Discovers locally installed web browsers safely without invoking any generic `open` / `xdg-open`
 /// OS URL dispatcher (guaranteeing zero self-invocation loops when Shuddhi is default handler).
@@ -121,16 +131,45 @@ pub fn resolve_browser_target(
     current_exe: Option<&Path>,
     discovered: &[BrowserCandidate],
 ) -> Result<(PathBuf, Vec<String>)> {
+    let resolved = resolve_browser_target_with_context(
+        host,
+        false,
+        cfg,
+        browser_override,
+        extra_args,
+        current_exe,
+        discovered,
+    )?;
+    Ok((resolved.path, resolved.args))
+}
+
+/// Resolves target browser binary + Work/Personal/Ephemeral profile flags with smart routing.
+///
+/// Time Complexity:  O(R_domains + A)
+/// Space Complexity: O(A)
+pub fn resolve_browser_target_with_context(
+    host: &str,
+    force_ephemeral: bool,
+    cfg: &RuntimeConfig,
+    browser_override: Option<&str>,
+    extra_args: &[String],
+    current_exe: Option<&Path>,
+    discovered: &[BrowserCandidate],
+) -> Result<ResolvedBrowserTarget> {
     let mut selected_spec: Option<String> = browser_override.map(str::to_owned);
     let mut selected_args: Vec<String> = Vec::new();
+    let mut matched_rule: Option<&DomainBrowserRule> = None;
 
-    if selected_spec.is_none() {
-        for rule in &cfg.broker_domain_profiles {
-            if !rule.domain.is_empty() && host_is_or_subdomain(host, &rule.domain) {
+    for rule in &cfg.broker_domain_profiles {
+        if !rule.domain.is_empty() && host_is_or_subdomain(host, &rule.domain) {
+            if selected_spec.is_none() {
                 selected_spec = rule.browser.clone();
-                selected_args = rule.args.clone();
-                break;
             }
+            if selected_args.is_empty() {
+                selected_args = rule.args.clone();
+            }
+            matched_rule = Some(rule);
+            break;
         }
     }
 
@@ -139,9 +178,6 @@ pub fn resolve_browser_target(
     }
     if selected_args.is_empty() && !cfg.broker_browser_args.is_empty() {
         selected_args = cfg.broker_browser_args.clone();
-    }
-    if !extra_args.is_empty() {
-        selected_args.extend(extra_args.iter().cloned());
     }
 
     let resolved_path = if let Some(spec) = selected_spec {
@@ -156,7 +192,121 @@ pub fn resolve_browser_target(
     };
 
     ensure_not_self_recursion(&resolved_path, current_exe)?;
-    Ok((resolved_path, selected_args))
+
+    let mut lane_mode = matched_rule
+        .and_then(|r| r.profile_mode)
+        .unwrap_or(BrowserProfileMode::Normal);
+    let mut ephemeral = force_ephemeral
+        || matched_rule.is_some_and(|r| r.ephemeral)
+        || lane_mode == BrowserProfileMode::Ephemeral;
+    if ephemeral && force_ephemeral {
+        lane_mode = BrowserProfileMode::Ephemeral;
+    }
+
+    let explicit_profile_in_args = selected_args
+        .iter()
+        .any(|a| a.starts_with("--profile-directory") || a == "-P" || a.starts_with("-P="));
+    let explicit_private_in_args = selected_args.iter().any(|a| {
+        matches!(
+            a.as_str(),
+            "--incognito" | "--inprivate" | "--private-window" | "--private"
+        )
+    });
+
+    if let Some(rule) = matched_rule {
+        let mut derived = profile_flags_for_browser(
+            &resolved_path,
+            if explicit_profile_in_args {
+                None
+            } else {
+                rule.profile_mode
+            },
+            if explicit_profile_in_args {
+                None
+            } else {
+                rule.profile_name.as_deref()
+            },
+            ephemeral && !explicit_private_in_args,
+        );
+        selected_args.append(&mut derived);
+    } else if ephemeral && !explicit_private_in_args {
+        let mut priv_flags = profile_flags_for_browser(&resolved_path, None, None, true);
+        selected_args.append(&mut priv_flags);
+    }
+
+    if !extra_args.is_empty() {
+        for arg in extra_args {
+            if !selected_args.contains(arg) {
+                selected_args.push(arg.clone());
+            }
+        }
+    }
+
+    if force_ephemeral {
+        ephemeral = true;
+    }
+
+    let route_reason = if force_ephemeral {
+        "suspicious shortlink or IDN homograph warning routed to ephemeral window".to_owned()
+    } else if let Some(rule) = matched_rule {
+        format!(
+            "matched smart domain rule '{}' ({lane_mode:?})",
+            rule.domain
+        )
+    } else {
+        "default browser profile".to_owned()
+    };
+
+    Ok(ResolvedBrowserTarget {
+        path: resolved_path,
+        args: selected_args,
+        profile_mode: lane_mode,
+        ephemeral,
+        route_reason,
+    })
+}
+
+fn profile_flags_for_browser(
+    browser_path: &Path,
+    mode: Option<BrowserProfileMode>,
+    profile_name: Option<&str>,
+    ephemeral: bool,
+) -> Vec<String> {
+    let stem = browser_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let is_firefox = stem.contains("firefox") || stem.contains("librewolf");
+    let is_edge = stem.contains("msedge") || stem.contains("edge");
+    let is_safari = stem.contains("safari");
+
+    let mut flags = Vec::new();
+    let resolved_name: Option<&str> = profile_name.or(match mode {
+        Some(BrowserProfileMode::Work) => Some("Work"),
+        Some(BrowserProfileMode::Personal) => Some("Personal"),
+        _ => None,
+    });
+
+    if let Some(name) = resolved_name.filter(|s| !s.trim().is_empty()) {
+        if is_firefox {
+            flags.push("-P".to_owned());
+            flags.push(name.trim().to_owned());
+        } else if !is_safari {
+            flags.push(format!("--profile-directory={}", name.trim()));
+        }
+    }
+
+    if ephemeral {
+        if is_firefox {
+            flags.push("--private-window".to_owned());
+        } else if is_edge {
+            flags.push("--inprivate".to_owned());
+        } else if !is_safari {
+            flags.push("--incognito".to_owned());
+        }
+    }
+    flags
 }
 
 fn resolve_spec_to_path(spec: &str, discovered: &[BrowserCandidate]) -> Result<PathBuf> {

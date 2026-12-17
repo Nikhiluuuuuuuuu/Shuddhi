@@ -169,8 +169,15 @@ pub fn export_pack_to_dnr_json(pack: &RulePack) -> Result<String> {
     export_dnr_ruleset_json(&compiled)
 }
 
-/// Built-in high-precision curated DNR starter ruleset covering universal trackers and
-/// social-graph identity-leak tokens with zero-breakage domain protections.
+/// Maximum Chrome Manifest V3 static `declarativeNetRequest` rules per ruleset resource.
+pub const MAX_MV3_STATIC_RULES: usize = 30_000;
+
+/// Built-in high-precision curated DNR ruleset covering universal trackers, ad-click IDs,
+/// email telemetry tokens, marketplace attribution tags, and social-graph identity-leak parameters
+/// with zero-breakage domain protections.
+///
+/// Time Complexity:  O(1) bounded static rule list (< 30,000 MV3 cap)
+/// Space Complexity: O(R)
 pub fn built_in_curated_dnr_rules() -> Vec<CompiledRule> {
     let exact = |scope, domain: &str, key: &str, action| CompiledRule {
         scope,
@@ -182,12 +189,26 @@ pub fn built_in_curated_dnr_rules() -> Vec<CompiledRule> {
 
     let mut rules = Vec::new();
     for g in [
+        // Universal UTM / analytics / GA
         "utm_source",
         "utm_medium",
         "utm_campaign",
         "utm_term",
         "utm_content",
         "utm_id",
+        "utm_source_platform",
+        "utm_creative_format",
+        "utm_marketing_tactic",
+        "utm_reader",
+        "utm_name",
+        "utm_cid",
+        "utm_pubreferrer",
+        "utm_swu",
+        "_ga",
+        "_gl",
+        "_gac",
+        "gclsrc",
+        // Ad-click identifiers
         "fbclid",
         "gclid",
         "dclid",
@@ -197,73 +218,308 @@ pub fn built_in_curated_dnr_rules() -> Vec<CompiledRule> {
         "ttclid",
         "twclid",
         "yclid",
+        "ysclid",
         "srsltid",
+        "rb_clickid",
+        "sclid",
+        "epik",
+        "pp",
+        "ScCid",
+        "wickedid",
+        "vmcid",
+        "li_fat_id",
+        "irclickid",
+        "sscid",
+        "cjdata",
+        "cjevent",
+        // Email & ESP attribution
         "mc_cid",
         "mc_eid",
         "mkt_tok",
+        "vero_conv",
+        "vero_id",
         "_hsenc",
         "_hsmi",
         "__hsfp",
         "__hssc",
         "__hstc",
+        "hsa_acc",
+        "hsa_ad",
+        "hsa_cam",
+        "hsa_grp",
+        "hsa_kw",
+        "hsa_mt",
+        "hsa_net",
+        "hsa_src",
+        "hsa_tgt",
+        "hsa_ver",
+        "_ke",
+        "_kx",
+        "oly_anon_id",
+        "oly_enc_id",
+        "__s",
+        "ml_subscriber",
+        "ml_subscriber_hash",
+        "br_t",
+        "_bta_tid",
+        "_bta_c",
+        // Social / share-graph / Matomo / Yandex / Adobe / Branch / Adjust
         "igshid",
         "igsh",
+        "mtm_source",
+        "mtm_medium",
+        "mtm_campaign",
+        "mtm_keyword",
+        "mtm_cid",
+        "mtm_content",
+        "mtm_group",
+        "pk_source",
+        "pk_medium",
+        "pk_campaign",
+        "pk_kwd",
+        "pk_content",
+        "guccounter",
+        "guce_referrer",
+        "guce_referrer_sig",
+        "stm_source",
+        "stm_medium",
+        "stm_campaign",
+        "stm_term",
+        "stm_content",
+        "spm",
+        "scm",
+        "xtor",
+        "at_medium",
+        "at_campaign",
+        "_openstat",
+        "zanpid",
+        "ns_mchannel",
+        "ns_source",
+        "ns_campaign",
+        "ns_linkname",
+        "ns_fee",
+        "icid",
+        "itscg",
+        "itsct",
+        "cmpid",
     ] {
         rules.push(exact(
             RuleScope::Global,
             "",
-            g,
+            &g.to_ascii_lowercase(),
             DomainPriorActionNorm::Strip,
         ));
     }
-    rules.push(exact(
-        RuleScope::EtldOrSubdomain,
-        "youtube.com",
-        "si",
-        DomainPriorActionNorm::Strip,
-    ));
-    rules.push(exact(
-        RuleScope::EtldOrSubdomain,
-        "youtu.be",
-        "si",
-        DomainPriorActionNorm::Strip,
-    ));
-    rules.push(exact(
-        RuleScope::EtldOrSubdomain,
-        "open.spotify.com",
-        "si",
-        DomainPriorActionNorm::Strip,
-    ));
-    rules.push(exact(
-        RuleScope::EtldOrSubdomain,
-        "reddit.com",
-        "share_id",
-        DomainPriorActionNorm::Strip,
-    ));
-    rules.push(exact(
-        RuleScope::EtldOrSubdomain,
-        "x.com",
-        "s",
-        DomainPriorActionNorm::Strip,
-    ));
-    rules.push(exact(
-        RuleScope::EtldOrSubdomain,
-        "x.com",
-        "t",
-        DomainPriorActionNorm::Strip,
-    ));
-    rules.push(exact(
-        RuleScope::EtldOrSubdomain,
-        "linkedin.com",
-        "lipi",
-        DomainPriorActionNorm::Strip,
-    ));
-    rules.push(exact(
-        RuleScope::EtldOrSubdomain,
-        "linkedin.com",
-        "trackingid",
-        DomainPriorActionNorm::Strip,
-    ));
+
+    // Domain-scoped identity-leak & telemetry strips (never touching global functional parameters).
+    let domain_strips: &[(&str, &[&str])] = &[
+        ("youtube.com", &["si", "feature", "kw", "ab_channel"]),
+        ("youtu.be", &["si", "feature"]),
+        ("open.spotify.com", &["si", "dlsi", "nd"]),
+        (
+            "reddit.com",
+            &[
+                "share_id",
+                "rdt",
+                "correlation_id",
+                "ref_campaign",
+                "ref_source",
+            ],
+        ),
+        ("x.com", &["s", "t", "ref_src", "ref_url", "cxt"]),
+        ("twitter.com", &["s", "t", "ref_src", "ref_url", "cxt"]),
+        (
+            "linkedin.com",
+            &[
+                "lipi",
+                "licu",
+                "trackingid",
+                "trk",
+                "trkinfo",
+                "rcm",
+                "midtoken",
+                "midsig",
+            ],
+        ),
+        ("instagram.com", &["igsh", "igshid"]),
+        ("threads.net", &["xmt", "slof", "igsh"]),
+        ("facebook.com", &["mibextid", "sfnsn"]),
+        (
+            "tiktok.com",
+            &[
+                "is_from_webapp",
+                "sender_device",
+                "sec_uid",
+                "_r",
+                "_t",
+                "checksum",
+                "share_app_id",
+                "tt_from",
+            ],
+        ),
+        (
+            "amazon.com",
+            &[
+                "tag", "qid", "sr", "keywords", "ref", "ref_", "pf_rd_r", "pf_rd_p", "pd_rd_r",
+                "pd_rd_w", "pd_rd_wg", "dib", "dib_tag", "sprefix", "crid",
+            ],
+        ),
+        (
+            "amazon.co.uk",
+            &[
+                "tag", "qid", "sr", "keywords", "ref", "ref_", "pf_rd_r", "pf_rd_p", "pd_rd_r",
+                "pd_rd_w", "pd_rd_wg",
+            ],
+        ),
+        (
+            "amazon.de",
+            &[
+                "tag", "qid", "sr", "keywords", "ref", "ref_", "pf_rd_r", "pf_rd_p", "pd_rd_r",
+                "pd_rd_w", "pd_rd_wg",
+            ],
+        ),
+        (
+            "amazon.in",
+            &[
+                "tag", "qid", "sr", "keywords", "ref", "ref_", "pf_rd_r", "pf_rd_p", "pd_rd_r",
+                "pd_rd_w", "pd_rd_wg",
+            ],
+        ),
+        (
+            "amazon.co.jp",
+            &[
+                "tag", "qid", "sr", "keywords", "ref", "ref_", "pf_rd_r", "pf_rd_p",
+            ],
+        ),
+        (
+            "flipkart.com",
+            &[
+                "lid",
+                "marketplace",
+                "store",
+                "srno",
+                "otracker",
+                "otracker1",
+                "fm",
+                "iid",
+                "ppt",
+                "ppn",
+                "ssid",
+                "cmpid",
+            ],
+        ),
+        (
+            "ebay.com",
+            &[
+                "mkcid",
+                "mkrid",
+                "siteid",
+                "campid",
+                "customid",
+                "toolid",
+                "mkevt",
+                "_trkparms",
+                "_trksid",
+                "amdata",
+                "itmmeta",
+            ],
+        ),
+        (
+            "ebay.co.uk",
+            &[
+                "mkcid",
+                "mkrid",
+                "siteid",
+                "campid",
+                "customid",
+                "toolid",
+                "mkevt",
+                "_trkparms",
+                "_trksid",
+                "amdata",
+            ],
+        ),
+        (
+            "aliexpress.com",
+            &[
+                "spm",
+                "algo_pvid",
+                "algo_exp_id",
+                "pdp_npi",
+                "utparam-url",
+                "curpageloguid",
+                "aff_fcid",
+                "aff_fsk",
+                "aff_platform",
+                "pdp_ext_f",
+            ],
+        ),
+        (
+            "substack.com",
+            &[
+                "r",
+                "triedredirect",
+                "publication_id",
+                "isfreemail",
+                "showwelcomeonshare",
+                "open_app",
+            ],
+        ),
+        ("medium.com", &["source", "gi", "sk"]),
+        ("nytimes.com", &["unlocked_article_code", "smid", "smtyp"]),
+        (
+            "bilibili.com",
+            &[
+                "buvid",
+                "vd_source",
+                "spm_id_from",
+                "from_spmid",
+                "share_source",
+                "share_medium",
+                "share_session_id",
+            ],
+        ),
+    ];
+
+    for (dom, keys) in domain_strips {
+        for &k in *keys {
+            // Respect NYT unlocked gift-article capability code.
+            if *dom == "nytimes.com" && k == "unlocked_article_code" {
+                rules.push(exact(
+                    RuleScope::EtldOrSubdomain,
+                    dom,
+                    k,
+                    DomainPriorActionNorm::Protect,
+                ));
+            } else {
+                rules.push(exact(
+                    RuleScope::EtldOrSubdomain,
+                    dom,
+                    k,
+                    DomainPriorActionNorm::Strip,
+                ));
+            }
+        }
+    }
+
+    // Explicit functional domain protections so global `ref` / `source` / `t` never hurt code/canvas tools.
+    for (dom, protected_keys) in [
+        ("github.com", &["ref"][..]),
+        ("gitlab.com", &["ref"][..]),
+        ("figma.com", &["node-id", "t", "page-id"][..]),
+        ("google.com", &["q", "tbm", "hl", "gl", "source"][..]),
+    ] {
+        for &k in protected_keys {
+            rules.push(exact(
+                RuleScope::EtldOrSubdomain,
+                dom,
+                k,
+                DomainPriorActionNorm::Protect,
+            ));
+        }
+    }
+
+    rules.truncate(MAX_MV3_STATIC_RULES);
     rules
 }
 

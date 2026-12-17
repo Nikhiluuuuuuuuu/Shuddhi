@@ -6,14 +6,18 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use serde::Serialize;
+use shuddhi_probe::is_probable_shortlink;
 use url::Url;
 
-use crate::core::config::RuntimeConfig;
+use crate::core::config::{BrowserProfileMode, RuntimeConfig};
 use crate::core::error::{Result, ShuddhiError};
 use crate::core::model::CleaningOutcome;
 use crate::engine::CleaningEngine;
 
-pub use discovery::{discover_system_browsers, resolve_browser_target};
+pub use discovery::{
+    ResolvedBrowserTarget, discover_system_browsers, resolve_browser_target,
+    resolve_browser_target_with_context,
+};
 pub use registry::{disable_link_broker, enable_link_broker, link_broker_status};
 
 /// Discovered native browser installation eligible as a Link Broker handoff target.
@@ -32,6 +36,9 @@ pub struct LinkBrokerPlan {
     pub changed: bool,
     pub browser: PathBuf,
     pub args: Vec<String>,
+    pub profile_mode: BrowserProfileMode,
+    pub ephemeral: bool,
+    pub route_reason: String,
     pub outcome: CleaningOutcome,
 }
 
@@ -82,8 +89,11 @@ pub fn plan_cleaned_open(
     let host = cleaned_parsed.host_str().unwrap_or("");
 
     let current_exe = env::current_exe().ok();
-    let (browser, mut args) = resolve_browser_target(
+    let suspicious_target = cfg.broker_route_suspicious_ephemeral
+        && (!outcome.security_warnings.is_empty() || is_probable_shortlink(&cleaned_parsed));
+    let resolved = resolve_browser_target_with_context(
         host,
+        suspicious_target,
         cfg,
         browser_override,
         extra_args,
@@ -91,16 +101,15 @@ pub fn plan_cleaned_open(
         discovered,
     )?;
 
-    if args.is_empty() && !extra_args.is_empty() {
-        args.extend(extra_args.iter().cloned());
-    }
-
     Ok(LinkBrokerPlan {
         original_url: trimmed.to_owned(),
         cleaned_url: outcome.cleaned_url.clone(),
         changed: outcome.changed,
-        browser,
-        args,
+        browser: resolved.path,
+        args: resolved.args,
+        profile_mode: resolved.profile_mode,
+        ephemeral: resolved.ephemeral,
+        route_reason: resolved.route_reason,
         outcome,
     })
 }
@@ -159,6 +168,7 @@ mod tests {
                 domain: "work.example.com".to_owned(),
                 browser: Some(temp_browser.display().to_string()),
                 args: vec!["--profile-directory=Work".to_owned()],
+                ..Default::default()
             }],
             ..Default::default()
         };
@@ -205,6 +215,48 @@ mod tests {
             )
             .is_err()
         );
+
+        // Suspicious shortlink or IDN homograph auto-routes to ephemeral/incognito window.
+        let chrome_exe = std::env::temp_dir().join("chrome.exe");
+        cfg.broker_browser = Some(chrome_exe.display().to_string());
+        cfg.broker_browser_args.clear();
+        let short_plan = plan_cleaned_open(
+            "https://bit.ly/3xShuddhi?utm_source=email",
+            &cfg,
+            &engine,
+            None,
+            &[],
+            &discovered,
+        )
+        .unwrap();
+        assert!(short_plan.ephemeral);
+        assert_eq!(short_plan.profile_mode, BrowserProfileMode::Ephemeral);
+        assert!(short_plan.args.iter().any(|a| a == "--incognito"));
+
+        // Work/Personal smart mode routing automatically adds profile flags.
+        cfg.broker_domain_profiles.push(DomainBrowserRule {
+            domain: "github.com".to_owned(),
+            browser: Some(chrome_exe.display().to_string()),
+            profile_mode: Some(BrowserProfileMode::Work),
+            ..Default::default()
+        });
+        let work_lane = plan_cleaned_open(
+            "https://github.com/Nikhiluuuuuuuuu/shuddhi?utm_source=notif",
+            &cfg,
+            &engine,
+            None,
+            &[],
+            &discovered,
+        )
+        .unwrap();
+        assert_eq!(work_lane.profile_mode, BrowserProfileMode::Work);
+        assert!(
+            work_lane
+                .args
+                .iter()
+                .any(|a| a == "--profile-directory=Work")
+        );
+
         cfg.broker_browser = Some("shuddhi".to_owned());
         assert!(
             plan_cleaned_open(

@@ -191,8 +191,15 @@ pub(super) fn cmd_config(
     persist_undo: Option<bool>,
     undo_ttl_secs: Option<u64>,
     trusted_pack_pubkey: Option<String>,
+    proxy: Option<String>,
+    ohttp_relay: Option<String>,
+    suspicious_ephemeral: Option<bool>,
 ) -> Result<()> {
     let mut cfg = RuntimeConfig::load_or_default(data_dir_override)?;
+    let policy_locked = crate::platform::policy_os::load_effective_policy()
+        .ok()
+        .flatten()
+        .is_some_and(|p| p.lock_user_overrides);
     let mut updated = false;
     if let Some(p) = privacy {
         cfg.privacy_mode = p.into();
@@ -222,8 +229,30 @@ pub(super) fn cmd_config(
         cfg.trusted_pack_pubkey_hex = if pk.trim().is_empty() { None } else { Some(pk) };
         updated = true;
     }
+    if let Some(px) = proxy {
+        cfg.probe_proxy_url = if px.trim().is_empty() { None } else { Some(px) };
+        updated = true;
+    }
+    if let Some(rel) = ohttp_relay {
+        cfg.probe_ohttp_relay_url = if rel.trim().is_empty() {
+            None
+        } else {
+            Some(rel)
+        };
+        updated = true;
+    }
+    if let Some(eph) = suspicious_ephemeral {
+        cfg.broker_route_suspicious_ephemeral = eph;
+        updated = true;
+    }
 
     if updated {
+        if policy_locked {
+            return Err(ShuddhiError::InvalidConfiguration {
+                field: "enterprise_policy".to_owned(),
+                reason: "enterprise MDM policy locks user configuration overrides".to_owned(),
+            });
+        }
         cfg.save()?;
         println!(
             "Saved updated settings to {}",
@@ -240,6 +269,18 @@ pub(super) fn cmd_config(
     );
     println!("  persist_undo_history: {}", cfg.persist_undo_history);
     println!("  undo_ttl_secs:        {}", cfg.undo_ttl_secs);
+    println!(
+        "  probe_proxy:          {}",
+        cfg.probe_proxy_url.as_deref().unwrap_or("(direct)")
+    );
+    println!(
+        "  probe_ohttp_relay:    {}",
+        cfg.probe_ohttp_relay_url.as_deref().unwrap_or("(disabled)")
+    );
+    println!(
+        "  suspicious_ephemeral: {}",
+        cfg.broker_route_suspicious_ephemeral
+    );
     Ok(())
 }
 
@@ -272,5 +313,61 @@ pub(super) fn cmd_memory(data_dir_override: Option<&Path>, action: MemoryAction)
 
 pub(super) fn cmd_completions(shell: ShellArg) -> Result<()> {
     print!("{}", render_shell_completion(shell));
+    Ok(())
+}
+
+pub(super) fn cmd_playground(data_dir_override: Option<&Path>) -> Result<()> {
+    let cfg = RuntimeConfig::load_or_default(data_dir_override)?;
+    let dir = cfg.resolved_data_dir();
+    let cache = LearningCache::load_or_create(&dir, cfg.cache_capacity)?;
+    let engine = CleaningEngine::new(cfg, cache)?;
+
+    let samples = [
+        (
+            "Social Share + Trackers",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s&si=IdentityLeakToken&utm_source=share&fbclid=IwAR2abc",
+        ),
+        (
+            "Email Bounce Wrapper",
+            "https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.amazon.com%2FProduct-Title%2Fdp%2FB09XS7JWHH%3Ftag%3Daff-20%26th%3D1&h=AT0x99",
+        ),
+        (
+            "AWS Presigned URL (Protected Atomically)",
+            "https://bucket.s3.amazonaws.com/report.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=deadbeefcafebabe1234567890abcdef&utm_source=portal",
+        ),
+    ];
+
+    println!("Shuddhi 30-Second Interactive Playground (Zero Network / Zero Telemetry)");
+    println!("==========================================================================");
+    for (label, raw) in samples {
+        let rep = engine.clean_url(raw)?;
+        let stripped: Vec<&str> = rep.removed_params.iter().map(|p| p.key.as_str()).collect();
+        println!("\n[{label}]");
+        println!("  Raw:      {raw}");
+        println!("  Cleaned:  {}", rep.cleaned_url);
+        println!(
+            "  Action:   {} in {} µs (stripped: {})",
+            if rep.changed { "CLEANED" } else { "PROTECTED" },
+            rep.elapsed_micros,
+            if stripped.is_empty() {
+                "none".to_owned()
+            } else {
+                stripped.join(", ")
+            }
+        );
+    }
+
+    println!(
+        "\nCopy sample #1 directly into clipboard to test live tray cleaning right now (y/N)? "
+    );
+    let mut line = String::new();
+    if io::stdin().read_line(&mut line).is_ok()
+        && matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes")
+    {
+        use crate::platform::clipboard::ClipboardBackend;
+        let clip = SystemClipboard::new();
+        clip.write_text(samples[0].1)?;
+        println!("Copied sample tracking URL to clipboard — check your tray & notification!");
+    }
     Ok(())
 }

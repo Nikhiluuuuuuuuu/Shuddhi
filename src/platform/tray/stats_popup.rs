@@ -790,55 +790,6 @@ fn signed_dist_rounded(fx: f32, fy: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: 
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn compact_black_stats_popup_renders_pure_black_theme_with_zero_history_bloat() {
-        let mut fonts = UiFontPack::load_system_default();
-        let snap = StatsSnapshot {
-            manual_paused: false,
-            probing: false,
-            paused_app: None,
-            cleaned_count: 14,
-            trackers_blocked: 38,
-            hops_bypassed: 5,
-            bytes_stripped: 2_150,
-        };
-        let mut pixels = Vec::new();
-        render_stats_frame(
-            &mut pixels,
-            STATS_POPUP_WIDTH,
-            STATS_POPUP_HEIGHT,
-            1.0,
-            &snap,
-            &mut fonts,
-        );
-
-        assert_eq!(
-            pixels.len(),
-            (STATS_POPUP_WIDTH * STATS_POPUP_HEIGHT) as usize
-        );
-        // Interior canvas background away from tiles/borders must be pure #000000 black
-        assert_eq!(
-            pixels[(8 * STATS_POPUP_WIDTH + 200) as usize],
-            BG_PURE_BLACK
-        );
-        // Top-left tile interior is pure dark neutral #0A0A0A
-        assert_eq!(pixels[(50 * STATS_POPUP_WIDTH + 100) as usize], BG_TILE);
-    }
-
-    #[test]
-    fn tool_window_style_strips_appwindow_and_adds_toolwindow() {
-        let initial = WS_EX_APPWINDOW | 0x0000_0008; // WS_EX_APPWINDOW | WS_EX_TOPMOST
-        let updated = normalize_tool_window_ex_style(initial);
-        assert_eq!(updated & WS_EX_APPWINDOW, 0);
-        assert_ne!(updated & WS_EX_TOOLWINDOW, 0);
-        assert_ne!(updated & 0x0000_0008, 0);
-    }
-}
-
 #[cfg(any(target_os = "windows", test))]
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 
@@ -981,5 +932,54 @@ mod win32_popup {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compact_black_stats_popup_renders_pure_black_theme_with_zero_history_bloat() {
+        let mut fonts = UiFontPack::load_system_default();
+        let snap = StatsSnapshot {
+            manual_paused: false,
+            probing: false,
+            paused_app: None,
+            cleaned_count: 14,
+            trackers_blocked: 38,
+            hops_bypassed: 5,
+            bytes_stripped: 2_150,
+        };
+        let mut pixels = Vec::new();
+        render_stats_frame(
+            &mut pixels,
+            STATS_POPUP_WIDTH,
+            STATS_POPUP_HEIGHT,
+            1.0,
+            &snap,
+            &mut fonts,
+        );
+
+        assert_eq!(
+            pixels.len(),
+            (STATS_POPUP_WIDTH * STATS_POPUP_HEIGHT) as usize
+        );
+        // Interior canvas background away from tiles/borders must be pure #000000 black
+        assert_eq!(
+            pixels[(8 * STATS_POPUP_WIDTH + 200) as usize],
+            BG_PURE_BLACK
+        );
+        // Top-left tile interior is pure dark neutral #0A0A0A
+        assert_eq!(pixels[(50 * STATS_POPUP_WIDTH + 100) as usize], BG_TILE);
+    }
+
+    #[test]
+    fn tool_window_style_strips_appwindow_and_adds_toolwindow() {
+        let initial = WS_EX_APPWINDOW | 0x0000_0008; // WS_EX_APPWINDOW | WS_EX_TOPMOST
+        let updated = normalize_tool_window_ex_style(initial);
+        assert_eq!(updated & WS_EX_APPWINDOW, 0);
+        assert_ne!(updated & WS_EX_TOOLWINDOW, 0);
+        assert_ne!(updated & 0x0000_0008, 0);
     }
 }

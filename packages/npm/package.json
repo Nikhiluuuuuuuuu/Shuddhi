@@ -1,0 +1,18 @@
+{
+  "name": "@shuddhi/wasm",
+  "version": "0.4.0",
+  "description": "Zero-unsafe pure-Rust URL purification, redirect unwrapping, and social-graph tracker protection compiled to WebAssembly.",
+  "type": "module",
+  "main": "./wasm/shuddhi_wasm.js",
+  "types": "./index.d.ts",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nikhiluuuuuuuuu/shuddhi.git",
+    "directory": "crates/shuddhi-wasm"
+  },
+  "keywords": ["privacy", "url-cleaner", "wasm", "anti-tracking", "security"],
+  "scripts": {
+    "build": "wasm-pack build ../../crates/shuddhi-wasm --target bundler --out-dir ../../packages/npm/wasm"
+  }
+}

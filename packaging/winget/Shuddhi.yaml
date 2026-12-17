@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.9.0.schema.json
 PackageIdentifier: Shuddhi.Shuddhi
-PackageVersion: 0.3.1
+PackageVersion: 0.4.0
 PackageLocale: en-US
 Publisher: Shuddhi Contributors
 PackageName: Shuddhi
@@ -15,12 +15,12 @@ Tags:
 Installers:
   - Architecture: x64
     InstallerType: nullsoft
-    InstallerUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.3.1/Shuddhi-Setup-0.3.1-windows-x64.exe
+    InstallerUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.0/Shuddhi-Setup-0.4.0-windows-x64.exe
     InstallerSha256: B950189CCC3B443DBC07A7A3B2031C96A6D03F486A3CA40ACA5CF28DFFC7D17B
     Scope: user
   - Architecture: arm64
     InstallerType: nullsoft
-    InstallerUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.3.1/Shuddhi-Setup-0.3.1-windows-arm64.exe
+    InstallerUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.0/Shuddhi-Setup-0.4.0-windows-arm64.exe
     InstallerSha256: 51D12D84E080FB29D2B5B13DFAEF354F898063C3F1F3772A2401E16A8EEB160E
     Scope: user
 ManifestType: singleton

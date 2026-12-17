@@ -422,14 +422,50 @@ fn fetch_probe_observation(
     allow_local_http: bool,
 ) -> Result<ProbeObservation> {
     validate_public_probe_url(probe_url, allow_local_http)?;
-    verify_public_dns_resolution(probe_url, allow_local_http)?;
+    let relay_url = parse_ohttp_relay_url(config, allow_local_http)?;
+    let remote_proxy_dns = probe_uses_remote_dns(config, relay_url.is_some());
+    if !remote_proxy_dns {
+        verify_public_dns_resolution(probe_url, allow_local_http)?;
+    }
+
+    if let Some(ref relay) = relay_url {
+        let bhttp = super::oblivious::execute_via_ohttp_relay(
+            agent,
+            relay,
+            probe_url,
+            "GET",
+            Some("text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"),
+            config,
+        )?;
+        let header_canonical = if (200..300).contains(&bhttp.status) {
+            bhttp
+                .headers_named("Link")
+                .find_map(|hdr| parse_http_link_canonical(hdr, probe_url))
+        } else {
+            None
+        };
+        if let Some(canon_url) = header_canonical {
+            return Ok(ProbeObservation::HeaderCanonical(canon_url));
+        }
+        let waf_mitigated =
+            bhttp.header("cf-mitigated").is_some() || bhttp.header("x-amzn-waf-action").is_some();
+        let sig = extract_page_signature(
+            bhttp.status,
+            bhttp.header("Content-Type"),
+            bhttp.header("Location"),
+            waf_mitigated,
+            &bhttp.body,
+            probe_url,
+        );
+        return Ok(ProbeObservation::Body(Box::new(sig)));
+    }
 
     let response = agent
         .get(probe_url.as_str())
         .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5")
         .header(
             "User-Agent",
-            "Mozilla/5.0 (compatible; ShuddhiCleanProbe/0.3)",
+            "Mozilla/5.0 (compatible; ShuddhiCleanProbe/0.4)",
         )
         .call()
         .map_err(|e| ShuddhiError::ProbeNetwork(e.to_string()))?;
@@ -592,6 +628,8 @@ where
     F: FnMut(&Url) -> Url,
 {
     let agent = build_probe_agent(config, allow_local_http);
+    let relay_url = parse_ohttp_relay_url(config, allow_local_http)?;
+    let remote_proxy_dns = probe_uses_remote_dns(config, relay_url.is_some());
     let mut current = local_clean(start_url);
     let mut visited = HashSet::with_capacity(config.max_unwrap_depth + 1);
     visited.insert(current.as_str().to_owned());
@@ -599,60 +637,114 @@ where
 
     for _ in 0..config.max_unwrap_depth {
         validate_public_probe_url(&current, allow_local_http)?;
-        verify_public_dns_resolution(&current, allow_local_http)?;
-        let response = agent
-            .head(current.as_str())
-            .header(
-                "User-Agent",
-                "Mozilla/5.0 (compatible; ShuddhiShortlink/0.3)",
-            )
-            .call();
+        if !remote_proxy_dns {
+            verify_public_dns_resolution(&current, allow_local_http)?;
+        }
 
-        let response = match response {
-            Ok(resp)
-                if matches!(resp.status().as_u16(), 405 | 501)
-                    || ((200..300).contains(&resp.status().as_u16())
-                        && resp
-                            .headers()
-                            .get("Content-Type")
-                            .and_then(|v| v.to_str().ok())
-                            .is_some_and(|ct| ct.to_ascii_lowercase().contains("html"))) =>
-            {
-                agent
-                    .get(current.as_str())
+        let (status, location_hdr, content_type_hdr, waf_mitigated, body_bytes) =
+            if let Some(ref relay) = relay_url {
+                let bhttp = super::oblivious::execute_via_ohttp_relay(
+                    &agent, relay, &current, "HEAD", None, config,
+                )?;
+                let bhttp = if matches!(bhttp.status, 405 | 501)
+                    || ((200..300).contains(&bhttp.status)
+                        && bhttp
+                            .header("Content-Type")
+                            .is_some_and(|ct| ct.to_ascii_lowercase().contains("html")))
+                {
+                    super::oblivious::execute_via_ohttp_relay(
+                        &agent, relay, &current, "GET", None, config,
+                    )?
+                } else {
+                    bhttp
+                };
+                (
+                    bhttp.status,
+                    bhttp.header("Location").map(str::to_owned),
+                    bhttp.header("Content-Type").map(str::to_owned),
+                    bhttp.header("cf-mitigated").is_some()
+                        || bhttp.header("x-amzn-waf-action").is_some(),
+                    Some(bhttp.body),
+                )
+            } else {
+                let response = agent
+                    .head(current.as_str())
                     .header(
                         "User-Agent",
-                        "Mozilla/5.0 (compatible; ShuddhiShortlink/0.3)",
+                        "Mozilla/5.0 (compatible; ShuddhiShortlink/0.4)",
                     )
-                    .call()
-                    .map_err(|e| ShuddhiError::ProbeNetwork(e.to_string()))?
-            }
-            Ok(resp) => resp,
-            Err(e) => return Err(ShuddhiError::ProbeNetwork(e.to_string())),
-        };
+                    .call();
 
-        let status = response.status().as_u16();
+                let response = match response {
+                    Ok(resp)
+                        if matches!(resp.status().as_u16(), 405 | 501)
+                            || ((200..300).contains(&resp.status().as_u16())
+                                && resp
+                                    .headers()
+                                    .get("Content-Type")
+                                    .and_then(|v| v.to_str().ok())
+                                    .is_some_and(|ct| {
+                                        ct.to_ascii_lowercase().contains("html")
+                                    })) =>
+                    {
+                        agent
+                            .get(current.as_str())
+                            .header(
+                                "User-Agent",
+                                "Mozilla/5.0 (compatible; ShuddhiShortlink/0.4)",
+                            )
+                            .call()
+                            .map_err(|e| ShuddhiError::ProbeNetwork(e.to_string()))?
+                    }
+                    Ok(resp) => resp,
+                    Err(e) => return Err(ShuddhiError::ProbeNetwork(e.to_string())),
+                };
+
+                let status = response.status().as_u16();
+                let location_hdr = response
+                    .headers()
+                    .get("Location")
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned);
+                let content_type_hdr = response
+                    .headers()
+                    .get("Content-Type")
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned);
+                let waf_mitigated = response.headers().get("cf-mitigated").is_some()
+                    || response.headers().get("x-amzn-waf-action").is_some();
+                let body_bytes = if (200..300).contains(&status)
+                    && !waf_mitigated
+                    && content_type_hdr
+                        .as_deref()
+                        .is_some_and(|ct| ct.to_ascii_lowercase().contains("html"))
+                {
+                    let mut reader = response.into_body().into_reader().take(32_768);
+                    let mut bytes = Vec::with_capacity(4096);
+                    let _ = reader.read_to_end(&mut bytes);
+                    Some(bytes)
+                } else {
+                    None
+                };
+                (
+                    status,
+                    location_hdr,
+                    content_type_hdr,
+                    waf_mitigated,
+                    body_bytes,
+                )
+            };
+
         let next_raw = if (300..400).contains(&status) {
-            response
-                .headers()
-                .get("Location")
-                .and_then(|v| v.to_str().ok())
-                .and_then(|loc| current.join(loc.trim()).ok())
+            location_hdr.and_then(|loc| current.join(loc.trim()).ok())
         } else if (200..300).contains(&status) {
-            let waf_mitigated = response.headers().get("cf-mitigated").is_some()
-                || response.headers().get("x-amzn-waf-action").is_some();
             if waf_mitigated {
                 break;
             }
-            let content_type_is_html = response
-                .headers()
-                .get("Content-Type")
-                .and_then(|v| v.to_str().ok())
+            let content_type_is_html = content_type_hdr
+                .as_deref()
                 .is_some_and(|ct| ct.to_ascii_lowercase().contains("html"));
-            if content_type_is_html {
-                let mut reader = response.into_body().into_reader().take(32_768);
-                let mut bytes = Vec::with_capacity(4096);
-                let _ = reader.read_to_end(&mut bytes);
+            if content_type_is_html && let Some(bytes) = body_bytes {
                 let head = String::from_utf8_lossy(&bytes);
                 let lower_head = head.to_ascii_lowercase();
                 if detect_waf_challenge(&lower_head, &lower_head) {
@@ -684,7 +776,15 @@ where
 }
 
 fn build_probe_agent(config: &RuntimeConfig, allow_local_http: bool) -> Agent {
-    let proxy = if allow_local_http {
+    let explicit_proxy = config
+        .probe_proxy_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(|raw| ureq::Proxy::new(raw).ok());
+    let proxy = if explicit_proxy.is_some() {
+        explicit_proxy
+    } else if allow_local_http {
         None
     } else {
         ureq::Proxy::try_from_env()
@@ -704,6 +804,46 @@ fn build_probe_agent(config: &RuntimeConfig, allow_local_http: bool) -> Agent {
         )))
         .build()
         .into()
+}
+
+fn parse_ohttp_relay_url(config: &RuntimeConfig, allow_local_http: bool) -> Result<Option<Url>> {
+    let Some(raw) = config
+        .probe_ohttp_relay_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    else {
+        return Ok(None);
+    };
+    let parsed = Url::parse(raw).map_err(|err| ShuddhiError::InvalidConfiguration {
+        field: "probe_ohttp_relay_url".to_owned(),
+        reason: err.to_string(),
+    })?;
+    if !allow_local_http && parsed.scheme() != "https" {
+        return Err(ShuddhiError::ProbeRejected {
+            reason: "OHTTP relay requires HTTPS outside local test mode".to_owned(),
+        });
+    }
+    if !allow_local_http {
+        verify_public_dns_resolution(&parsed, false)?;
+    }
+    Ok(Some(parsed))
+}
+
+fn probe_uses_remote_dns(config: &RuntimeConfig, has_ohttp_relay: bool) -> bool {
+    if has_ohttp_relay {
+        return true;
+    }
+    config
+        .probe_proxy_url
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .is_some_and(|p| {
+            p.starts_with("socks5h://")
+                || p.starts_with("socks4a://")
+                || p.starts_with("http://")
+                || p.starts_with("https://")
+        })
 }
 
 fn canonical_matches_site(probed: &Url, canonical: &Url) -> bool {

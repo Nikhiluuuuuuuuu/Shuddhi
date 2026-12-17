@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
-use crate::core::config::{CleaningPreset, ClipboardScope, NotificationPolicy, PrivacyMode};
+use crate::core::config::{
+    BrowserProfileMode, CleaningPreset, ClipboardScope, NotificationPolicy, PrivacyMode,
+};
 use crate::priors::RuleSourceFormat;
 
 use super::completions::ShellArg;
@@ -71,7 +73,7 @@ pub enum CliCommand {
     },
     /// Restore the last cleaned URL back to the clipboard and teach Shuddhi not to strip it.
     Undo,
-    /// View or update runtime privacy, scope, and notification settings.
+    /// View or update runtime privacy, scope, proxy, OHTTP, and notification settings.
     Config {
         #[arg(long, value_enum)]
         privacy: Option<PrivacyArg>,
@@ -87,6 +89,15 @@ pub enum CliCommand {
         undo_ttl_secs: Option<u64>,
         #[arg(long)]
         trusted_pack_pubkey: Option<String>,
+        /// SOCKS5 / HTTP proxy URL for zero-IP-leak probing (e.g. `socks5h://127.0.0.1:9050`).
+        #[arg(long)]
+        proxy: Option<String>,
+        /// Oblivious HTTP (RFC 9458) relay URL for blind shortlink unwrapping.
+        #[arg(long)]
+        ohttp_relay: Option<String>,
+        /// Route suspicious shortlinks / IDN homographs into ephemeral browser windows.
+        #[arg(long)]
+        suspicious_ephemeral: Option<bool>,
     },
     /// Inspect or clear on-device self-learned parameter verdicts.
     Memory {
@@ -138,6 +149,18 @@ pub enum CliCommand {
         #[command(subcommand)]
         action: LinkBrokerAction,
     },
+    /// Export or import local-first portable TOML/JSON rule & profile bundles (Syncthing/iCloud/Git).
+    Sync {
+        #[command(subcommand)]
+        action: SyncAction,
+    },
+    /// Inspect active Enterprise MDM policy constraints (`/etc/shuddhi/policy.toml`, Registry).
+    Policy {
+        #[command(subcommand)]
+        action: PolicyAction,
+    },
+    /// Interactive 30-second first-run purification playground (local clipboard test loop).
+    Playground,
 }
 
 #[derive(Debug, Subcommand)]
@@ -156,16 +179,72 @@ pub enum LinkBrokerAction {
         #[arg(long)]
         json: bool,
     },
-    /// Add or remove a per-domain browser/profile routing rule (e.g., Work vs Personal).
+    /// Add or remove a per-domain browser/profile routing rule (e.g., Work vs Personal vs Ephemeral).
     Route {
         #[arg(long)]
         domain: String,
         #[arg(long)]
         browser: Option<String>,
+        #[arg(long, value_enum)]
+        mode: Option<BrowserModeArg>,
+        #[arg(long)]
+        profile: Option<String>,
+        #[arg(long)]
+        ephemeral: bool,
         #[arg(long = "arg")]
         args: Vec<String>,
         #[arg(long)]
         remove: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum BrowserModeArg {
+    Normal,
+    Work,
+    Personal,
+    Ephemeral,
+}
+
+impl From<BrowserModeArg> for BrowserProfileMode {
+    fn from(value: BrowserModeArg) -> Self {
+        match value {
+            BrowserModeArg::Normal => BrowserProfileMode::Normal,
+            BrowserModeArg::Work => BrowserProfileMode::Work,
+            BrowserModeArg::Personal => BrowserProfileMode::Personal,
+            BrowserModeArg::Ephemeral => BrowserProfileMode::Ephemeral,
+        }
+    }
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SyncAction {
+    /// Export portable TOML or JSON rules, overrides, and smart routing profiles.
+    Export {
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, value_enum, default_value = "toml")]
+        format: SyncFormatArg,
+    },
+    /// Import portable TOML or JSON sync bundle (respecting active Enterprise MDM locks).
+    Import {
+        #[arg(long)]
+        input: PathBuf,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum SyncFormatArg {
+    Toml,
+    Json,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PolicyAction {
+    /// Print active Enterprise MDM policy status and enforced constraints.
+    Status {
+        #[arg(long)]
+        json: bool,
     },
 }
 

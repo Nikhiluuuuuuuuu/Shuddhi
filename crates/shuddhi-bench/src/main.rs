@@ -2,13 +2,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use shuddhi_bench::{build_stratified_suite, run_benchmark};
+use shuddhi_bench::{build_stratified_suite, export_oracle_sample, run_benchmark};
 use shuddhi_rules::RulePack;
 
 #[derive(Debug, Parser)]
 #[command(
     name = "shuddhi-bench",
-    about = "Shuddhi URLBench zero-breakage & latency benchmark runner"
+    about = "Shuddhi URLBench zero-breakage & latency benchmark runner (10,000+ URLs)"
 )]
 struct BenchArgs {
     /// Output full JSON report instead of Markdown summary table.
@@ -20,6 +20,12 @@ struct BenchArgs {
     /// Exit non-zero if any breakage case occurs (used in nightly rule-pack CI gate).
     #[arg(long)]
     fail_on_breakage: bool,
+    /// Optional output path for a stratified Playwright differential oracle JSON sample.
+    #[arg(long)]
+    export_oracle_sample: Option<PathBuf>,
+    /// Number of cases per category to include when exporting an oracle sample.
+    #[arg(long, default_value = "8")]
+    oracle_per_category: usize,
 }
 
 fn main() -> ExitCode {
@@ -36,6 +42,23 @@ fn main() -> ExitCode {
     };
 
     let cases = build_stratified_suite();
+    if let Some(ref sample_out) = args.export_oracle_sample {
+        let sample = export_oracle_sample(&cases, args.oracle_per_category);
+        if let Some(parent) = sample_out.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let json = serde_json::to_string_pretty(&sample).unwrap_or_default();
+        if let Err(err) = std::fs::write(sample_out, json.as_bytes()) {
+            eprintln!(
+                "Failed to write oracle sample {}: {err}",
+                sample_out.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    }
+
     let report = run_benchmark(&cases, pack.as_ref());
 
     if args.json {
@@ -53,7 +76,8 @@ fn main() -> ExitCode {
         );
         println!("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
         println!(
-            "| **Shuddhi v0.3.1** | **{:.2}%** | **{:.2}%** | **{:.4}** | **{:.2}% ({})** | **{:.1} µs** | **{:.1} µs** |",
+            "| **Shuddhi v{}** | **{:.2}%** | **{:.2}%** | **{:.4}** | **{:.2}% ({})** | **{:.1} µs** | **{:.1} µs** |",
+            env!("CARGO_PKG_VERSION"),
             report.precision_pct,
             report.recall_pct,
             report.f0_25,

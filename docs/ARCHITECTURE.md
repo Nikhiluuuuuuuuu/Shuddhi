@@ -1,4 +1,4 @@
-# Shuddhi Architecture Specification (v0.3.0)
+# Shuddhi Architecture Specification (v0.3.1)
 
 ## 1. 6-Crate Cargo Workspace & Clean Boundaries
 
@@ -9,8 +9,8 @@ Cargo.toml                                 # 6-crate workspace (excludes standal
 ├── crates/
 │   ├── shuddhi-core/                      # `#![forbid(unsafe_code)]`, native + wasm32 pure engine
 │   │   ├── atomic_io.rs                   # Crash-safe write-temp -> sync_all -> .bak -> atomic rename
-│   │   ├── config/runtime_config.rs       # PrivacyMode, CleaningPreset, DomainBrowserRule, Broker config
-│   │   ├── guardrails/                    # Layer 1: SigV4/GCS/Azure/CloudFront/Imgix/Cloudinary/Stripe/OAuth
+│   │   ├── config/runtime_config.rs       # Validated PrivacyMode, CleaningPreset, DomainBrowserRule, Broker config
+│   │   ├── guardrails/                    # Layer 1: SigV4/GCS/Azure/CloudFront/Imgix/Cloudinary/Stripe/Figma/OAuth
 │   │   ├── unwrapper/                     # Layer 2: Multi-hop redirect/Base64/Proofpoint/SafeLinks/AMP unwrapper
 │   │   ├── features/                      # Layer 3a: Shannon entropy, key morphology, 18-feature stack vector
 │   │   ├── classifier/                    # Layer 3b: Conformal 3-way scorer & F0.25 offline calibrator
@@ -25,16 +25,19 @@ Cargo.toml                                 # 6-crate workspace (excludes standal
 │   └── shuddhi-bench/                     # `#![forbid(unsafe_code)]`, 2,065-URL stratified URLBench & baseline comparator
 ├── src/
 │   ├── lib.rs & main.rs                   # Unified `shuddhi` desktop binary (Tray, Daemon, CLI, Native Host, Link Broker)
+│   ├── engine.rs                          # Thread-safe `CleaningEngine` uniting cache, rule packs, and async verification
+│   ├── cli/
+│   │   ├── args.rs, completions.rs, doctor.rs, native_host.rs
+│   │   └── handlers/                      # Cohesive subcommand handlers (`service`, `clean`, `pack_broker`)
 │   ├── daemon/                            # Split actors: `runtime`, `clipboard_processor`, `probe_worker`, `daemon_log`, `single_instance`
-│   ├── platform/
-│   │   ├── clipboard/                     # Privacy MIME guards, HTML href cleaner/spoof check, Win32/macOS/wl-clipboard-rs Wayland
-│   │   ├── notifications/                 # Native WinRT toasts (`Undo`), macOS notifications, Linux D-Bus transient alerts
-│   │   ├── tray/                          # `tao` + `tray-icon` `@2x` HiDPI icons + borderless `softbuffer` X-Ray & Onboarding popover
-│   │   ├── link_broker.rs                 # OS HTTP/HTTPS default-link broker & Work/Personal browser profile routing
-│   │   ├── foreground_app.rs              # Active IDE/terminal/password-manager focus detection for auto-pause
-│   │   ├── hotkey.rs                      # Global Undo shortcut listener (`Ctrl+Shift+Z` / `Cmd+Shift+Z`)
-│   │   └── autostart/                     # Windows HKCU Run + AUMID, macOS LaunchAgent, Linux systemd (`graphical-session.target`)
-│   └── cli/                               # `args`, `handlers`, `completions`, `doctor`, `native_host` (`dev.shuddhi.native`)
+│   └── platform/
+│       ├── autostart/                     # Windows HKCU Run + AUMID, macOS LaunchAgent, Linux systemd (`graphical-session.target`)
+│       ├── clipboard/                     # Privacy MIME guards, HTML href cleaner/spoof check, Win32/macOS/wl-clipboard-rs Wayland
+│       ├── link_broker/                   # Cohesive `discovery` & OS `registry` modules for HTTP/HTTPS click interception
+│       ├── notifications/                 # Native WinRT toasts (`Undo`), macOS notifications, Linux D-Bus transient alerts
+│       ├── tray/                          # `tao` + `tray-icon` `@2x` HiDPI icons + pure-black `softbuffer`+`fontdue` `stats_popup`
+│       ├── foreground_app.rs              # Active IDE/terminal/password-manager focus detection for auto-pause
+│       └── hotkey.rs                      # Global Undo shortcut listener (`Ctrl+Shift+Z` / `Cmd+Shift+Z`)
 └── fuzz/                                  # Standalone `cargo-fuzz` harness over `shuddhi-core` and `shuddhi-probe`
 ```
 
@@ -49,4 +52,4 @@ Cargo.toml                                 # 6-crate workspace (excludes standal
 | Full Local Pipeline (`clean_url_with_cache_and_pack`) | $\mathcal{O}(D \cdot |U| + P \cdot |V|)$ | $\mathcal{O}(|U| + P)$ |
 | Self-Learning Lookup (`LearningCache::lookup`) | $\mathcal{O}(|h| + |k|)$ average | $\mathcal{O}(|h| + |k|)$ |
 | Canonical Head Scanner (`extract_canonical_urls`) | $\mathcal{O}(\min(B, \text{64 KB}))$ | $\mathcal{O}(1)$ |
-| Popover X-Ray Canvas Render (`render_popover_frame`) | $\mathcal{O}(W \cdot H)$ pixels | $\mathcal{O}(W \cdot H)$ reused frame buffer |
+| Compact Black Stats Popup (`render_stats_frame`) | $\mathcal{O}(W \cdot H)$ pixels (`244×136`) | $\mathcal{O}(W \cdot H)$ reused buffer |

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Shuddhi Link Companion",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Zero-latency Chrome/Firefox link purification via declarativeNetRequest pre-flight stripping, shuddhi-core WebAssembly, and desktop Native Messaging sync.",
   "permissions": [
     "declarativeNetRequest",

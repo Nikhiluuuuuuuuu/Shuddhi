@@ -635,7 +635,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shuddhi-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64",
  "dirs",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "shuddhi-probe"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde_json",
  "shuddhi-core",

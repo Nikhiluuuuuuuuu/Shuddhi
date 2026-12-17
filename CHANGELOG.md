@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-17
+
+### Changed
+- **Compact Pure-Black Stats Tray Popup (`stats_popup.rs`):** Replaced the oversized multi-panel X-Ray/onboarding/history popover with a minimal `244×136` pure-black (`#000000`) stats box displaying solely live session stats (`Cleaned`, `Trackers`, `Hops`, `Saved`) and status indicator, dismissed automatically on focus loss, `Esc`, or tray click.
+- **Crisp Native TrueType UI Typography (`fontdue`):** Replaced pixel-bitmap text rasterization with anti-aliased native OS UI fonts (`Segoe UI` on Windows, `SF Pro` / `Helvetica Neue` on macOS, `fontconfig` system sans-serif on Linux) rendered at full physical DPI scale with kerning.
+- **Hot-Path Cleanup & Source Reorganization:** Removed tray history ring-buffer allocations, demo URL copy hooks, and per-param chip building from the clipboard hot path (`TraySharedState::record_clean_stats` now uses strictly lock-free atomics), lazily allocates the popup window only on user click, eliminated the orphan `src/intelligence/` shim directory in favor of `src/engine.rs`, and split large modules cleanly into `src/cli/handlers/` and `src/platform/link_broker/`.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added
@@ -52,7 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Tolerant RFC & Dual-Zone Parsing:** Preserves UTF-8, Punycode, IPv6, valueless flags (`?verbose`), OData `$` params, array brackets, matrix `;color=` params (while stripping `;jsessionid=`), SPA `#/...?` hash-route queries, scroll-to-text highlights (`#:~:text=`), and unescaped spaces/pipes/brackets.
 - **Native Installers & Packages Across All Platforms:** Windows NSIS setup EXE & portable ZIP (`x64`, `arm64`), macOS Universal `.pkg` & `.tar.gz` (`arm64` + `x64`), and Linux `.deb`, `.rpm`, and portable `.tar.gz` (`x64`, `arm64`).
 
-[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/tag/v0.1.0

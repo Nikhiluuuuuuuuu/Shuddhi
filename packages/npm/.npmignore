@@ -1,0 +1,3 @@
+# Override root .gitignore so `npm pack` always bundles compiled WASM output.
+wasm/*.bak
+*.log

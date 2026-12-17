@@ -9,7 +9,7 @@ on:
       version:
         description: "Release version (e.g. 0.3.0)"
         required: false
-        default: "0.4.0"
+        default: "0.4.1"
 
 permissions:
   contents: write
@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ github.event.inputs.version || github.ref_name }}"
-          if (-not $v -or $v -eq "main") { $v = "0.4.0" }
+          if (-not $v -or $v -eq "main") { $v = "0.4.1" }
           $v = $v.TrimStart('v')
           "version=$v" >> $env:GITHUB_OUTPUT
       - name: Run Windows workspace test suite
@@ -59,6 +59,11 @@ jobs:
       - name: Build Windows Setup EXE & Portable ZIP
         shell: pwsh
         run: ./packaging/windows/build_installer.ps1 -Version "${{ steps.ver.outputs.version }}" -Target "${{ matrix.target }}"
+      - name: Build Windows shuddhi_ffi native library
+        shell: pwsh
+        run: |
+          cargo build --release --locked -p shuddhi-ffi --target "${{ matrix.target }}"
+          Compress-Archive -Path "target\${{ matrix.target }}\release\shuddhi_ffi.dll" -DestinationPath "dist\shuddhi_ffi-${{ steps.ver.outputs.version }}-windows-${{ matrix.arch }}.zip" -Force
       - name: Sign Windows binaries (Azure Artifact Signing when configured)
         env:
           AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
@@ -95,7 +100,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.0"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Run macOS workspace test suite
         run: cargo test --workspace --lib --tests --locked
@@ -103,6 +108,17 @@ jobs:
         run: |
           chmod +x packaging/macos/build_pkg.sh packaging/macos/install.sh
           ./packaging/macos/build_pkg.sh "${{ steps.ver.outputs.version }}" universal-apple-darwin
+      - name: Build macOS Universal libshuddhi_ffi.dylib
+        run: |
+          cargo build --release --locked -p shuddhi-ffi --target aarch64-apple-darwin
+          cargo build --release --locked -p shuddhi-ffi --target x86_64-apple-darwin
+          STAGE="dist/shuddhi_ffi-${{ steps.ver.outputs.version }}-macos-universal"
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          lipo -create -output "$STAGE/libshuddhi_ffi.dylib" \
+            "target/aarch64-apple-darwin/release/libshuddhi_ffi.dylib" \
+            "target/x86_64-apple-darwin/release/libshuddhi_ffi.dylib"
+          tar -czf "${STAGE}.tar.gz" -C dist "shuddhi_ffi-${{ steps.ver.outputs.version }}-macos-universal"
+          rm -rf "$STAGE"
       - name: Notarize macOS Universal PKG (when Apple Notary credentials exist)
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -145,7 +161,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.0"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Install Linux desktop & packaging dependencies
         run: |
@@ -159,6 +175,14 @@ jobs:
         run: |
           chmod +x packaging/linux/build_package.sh packaging/linux/install.sh
           ./packaging/linux/build_package.sh "${{ steps.ver.outputs.version }}" "${{ matrix.target }}"
+      - name: Build Linux libshuddhi_ffi.so
+        run: |
+          cargo build --release --locked -p shuddhi-ffi --target "${{ matrix.target }}"
+          STAGE="dist/shuddhi_ffi-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}"
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          cp "target/${{ matrix.target }}/release/libshuddhi_ffi.so" "$STAGE/libshuddhi_ffi.so"
+          tar -czf "${STAGE}.tar.gz" -C dist "shuddhi_ffi-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}"
+          rm -rf "$STAGE"
       - uses: actions/upload-artifact@v4
         with:
           name: dist-linux-${{ matrix.arch }}
@@ -167,9 +191,142 @@ jobs:
             dist/*.rpm
             dist/*.tar.gz
 
+  build-android:
+    name: Android (APK + JNI SDK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Resolve version
+        id: ver
+        run: |
+          V="${{ github.event.inputs.version || github.ref_name }}"
+          V="${V#v}"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+      - name: Build universal Android APK & UniFFI JNI SDK
+        env:
+          SHUDDHI_ANDROID_KEYSTORE: ${{ secrets.SHUDDHI_ANDROID_KEYSTORE }}
+          SHUDDHI_ANDROID_STORE_PASS: ${{ secrets.SHUDDHI_ANDROID_STORE_PASS }}
+          SHUDDHI_ANDROID_KEY_ALIAS: ${{ secrets.SHUDDHI_ANDROID_KEY_ALIAS }}
+          SHUDDHI_ANDROID_KEY_PASS: ${{ secrets.SHUDDHI_ANDROID_KEY_PASS }}
+        run: |
+          chmod +x mobile/android/build_apk.sh
+          ./mobile/android/build_apk.sh "${{ steps.ver.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-android
+          path: |
+            dist/*.apk
+            dist/*.zip
+
+  build-ios:
+    name: iOS (IPA + XCFramework + SwiftPM)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+      - name: Resolve version
+        id: ver
+        run: |
+          V="${{ github.event.inputs.version || github.ref_name }}"
+          V="${V#v}"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build iOS unsigned IPA & XCFramework Swift SDK
+        run: |
+          chmod +x mobile/ios/build_ios.sh
+          ./mobile/ios/build_ios.sh "${{ steps.ver.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-ios
+          path: |
+            dist/*.ipa
+            dist/*.zip
+
+  build-ecosystem:
+    name: Browser Extension, Python, npm WASM & Launchers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Resolve version
+        id: ver
+        run: |
+          V="${{ github.event.inputs.version || github.ref_name }}"
+          V="${V#v}"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Install Linux CLI headers & build shuddhi + shuddhi-wasm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev pkg-config libssl-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev zip
+          cargo build --release --locked --bin shuddhi
+          cargo build --release --locked -p shuddhi-wasm --target wasm32-unknown-unknown
+      - name: Install exact matching wasm-bindgen-cli
+        run: |
+          WB_VER="$(python3 -c 'import tomllib; pkgs=tomllib.load(open("Cargo.lock","rb"))["package"]; print(next(p["version"] for p in pkgs if p["name"]=="wasm-bindgen"))')"
+          cargo install --locked wasm-bindgen-cli --version "$WB_VER" || cargo install wasm-bindgen-cli --version "$WB_VER"
+      - name: Package Browser Extension (WASM + DNR + Content Shield), npm WASM, Python SDK & Launchers
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          mkdir -p dist
+          ./target/release/shuddhi pack export-dnr --out packaging/browser-extension/rules_dnr.json
+          wasm-bindgen --target web --no-typescript --out-dir packaging/browser-extension/wasm target/wasm32-unknown-unknown/release/shuddhi_wasm.wasm
+          (cd packaging/browser-extension && zip -r "../../dist/Shuddhi-${V}-browser-extension.zip" manifest.json background.js content_script.js popup.html popup.css popup.js rules_dnr.json dev.shuddhi.native.json README.md icons wasm)
+
+          wasm-bindgen --target bundler --out-dir packages/npm/wasm target/wasm32-unknown-unknown/release/shuddhi_wasm.wasm
+          (cd packages/npm && npm pack --pack-destination ../../dist)
+          for f in dist/shuddhi-wasm-*.tgz; do
+            mv "$f" "dist/shuddhi-wasm-${V}-npm.tgz"
+          done
+
+          python3 -m pip install --quiet build
+          python3 -m build --outdir dist packages/python
+
+          (cd packaging/launchers && zip -r "../../dist/Shuddhi-${V}-launchers.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-ecosystem
+          path: |
+            dist/*.zip
+            dist/*.tgz
+            dist/*.whl
+            dist/*.tar.gz
+
   publish-release:
     name: Publish GitHub Release
-    needs: [build-windows, build-macos, build-linux]
+    needs: [build-windows, build-macos, build-linux, build-android, build-ios, build-ecosystem]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

@@ -1,6 +1,6 @@
 {
   "name": "shuddhi-playwright-oracle",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Live-web & local-matrix headless Playwright differential oracle verifying Shuddhi zero-breakage invariants.",

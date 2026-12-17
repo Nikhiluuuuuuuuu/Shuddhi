@@ -1,6 +1,6 @@
 # Maintainer: Nikhil Sai Pagidimarri <nikhilsai384@gmail.com>
 pkgname=shuddhi
-pkgver=0.4.0
+pkgver=0.4.1
 pkgrel=1
 pkgdesc="Zero-config intelligent cross-platform URL purifier, CNAME/email unwrapper, and system tray utility"
 arch=('x86_64' 'aarch64')

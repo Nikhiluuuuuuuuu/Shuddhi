@@ -8,12 +8,12 @@ members = [
     "crates/shuddhi-bench",
     ".",
 ]
-exclude = ["fuzz"]
+exclude = ["fuzz", "tools/uniffi-bindgen"]
 resolver = "2"
 
 [package]
 name = "shuddhi"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Ultra-lightweight, zero-config intelligent cross-platform URL tracker purifier, redirect unwrapper, and hidden system-tray utility."

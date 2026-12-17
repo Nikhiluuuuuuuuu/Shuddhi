@@ -11,7 +11,7 @@ import subprocess
 import sys
 from typing import Any, Optional
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 __all__ = ["clean_url", "clean_text", "ShuddhiError"]
 
 

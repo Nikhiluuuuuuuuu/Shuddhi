@@ -2802,7 +2802,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shuddhi"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "clap",
  "clipboard-rs",
@@ -2830,7 +2830,7 @@ dependencies = [
 
 [[package]]
 name = "shuddhi-bench"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "clap",
  "serde",
@@ -2842,7 +2842,7 @@ dependencies = [
 
 [[package]]
 name = "shuddhi-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "base64",
  "dirs",
@@ -2860,7 +2860,7 @@ dependencies = [
 
 [[package]]
 name = "shuddhi-ffi"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2871,7 +2871,7 @@ dependencies = [
 
 [[package]]
 name = "shuddhi-probe"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde_json",
  "shuddhi-core",
@@ -2881,7 +2881,7 @@ dependencies = [
 
 [[package]]
 name = "shuddhi-rules"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "ed25519-dalek",
  "serde",
@@ -2892,7 +2892,7 @@ dependencies = [
 
 [[package]]
 name = "shuddhi-wasm"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "serde-wasm-bindgen",

@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import ShuddhiKit
 
 /// Apple Shortcuts action ("Purify URL with Shuddhi") powered offline by `shuddhi_ffi`.
 @available(iOS 16.0, macOS 13.0, *)

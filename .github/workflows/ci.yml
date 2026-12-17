@@ -70,10 +70,12 @@ jobs:
         uses: taiki-e/install-action@cargo-audit
       - name: RustSec vulnerability audit
         run: cargo audit --file Cargo.lock
-      - name: Build shuddhi-ffi native library & run Python SDK tests
+      - name: Build shuddhi-ffi native library & run Python SDK + UniFFI codegen check
         run: |
           cargo build --release -p shuddhi-ffi --locked
           python3 -m unittest discover -s packages/python/tests -t packages/python -v
+          cargo run --manifest-path tools/uniffi-bindgen/Cargo.toml -- generate --library target/release/libshuddhi_ffi.so --language kotlin --no-format --out-dir /tmp/shuddhi-kt
+          cargo run --manifest-path tools/uniffi-bindgen/Cargo.toml -- generate --library target/release/libshuddhi_ffi.so --language swift --no-format --out-dir /tmp/shuddhi-swift
       - name: Run Playwright differential oracle (local-matrix zero-breakage check)
         run: |
           cargo build --release --bin shuddhi --locked

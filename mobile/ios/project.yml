@@ -1,0 +1,61 @@
+name: Shuddhi
+options:
+  bundleIdPrefix: dev.shuddhi
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  ShuddhiKit:
+    path: .
+settings:
+  base:
+    MARKETING_VERSION: "0.4.1"
+    CURRENT_PROJECT_VERSION: "401"
+    SWIFT_VERSION: "5.9"
+    ENABLE_BITCODE: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+targets:
+  Shuddhi:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shortcuts
+    info:
+      path: App/Info.plist
+    dependencies:
+      - package: ShuddhiKit
+        product: ShuddhiKit
+      - target: ShuddhiShare
+      - target: ShuddhiSafariExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.shuddhi.ios
+  ShuddhiShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ShareExtension
+    info:
+      path: ShareExtension/Info.plist
+    dependencies:
+      - package: ShuddhiKit
+        product: ShuddhiKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.shuddhi.ios.ShareExtension
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+  ShuddhiSafariExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - SafariExtension
+    info:
+      path: SafariExtension/Info.plist
+    dependencies:
+      - package: ShuddhiKit
+        product: ShuddhiKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.shuddhi.ios.SafariExtension
+        APPLICATION_EXTENSION_API_ONLY: "YES"

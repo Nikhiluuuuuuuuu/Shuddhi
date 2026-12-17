@@ -10,9 +10,16 @@
 /packages/python/*.egg-info/
 /packages/python/**/__pycache__/
 /mobile/ios/Generated/
+/mobile/ios/build/
+/mobile/ios/ShuddhiFFI.xcframework/
+/mobile/ios/Shuddhi.xcodeproj/
 /mobile/android/app/build/
+/mobile/android/app/src/main/jniLibs/
+/mobile/android/app/src/main/java/uniffi/
 /mobile/android/.gradle/
 /scripts/playwright_oracle/node_modules/
+/tools/uniffi-bindgen/target/
+/tools/uniffi-bindgen/Cargo.lock
 /playwright_*_report.json
 /urlbench_*.json
 *.cdx.json

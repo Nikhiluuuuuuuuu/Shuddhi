@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-17
+
+### Added
+- **Complete Android Gradle Project & Signed Release APK (`mobile/android/`):** Added full `settings.gradle.kts`, `build.gradle.kts`, `app/build.gradle.kts` (`minSdk 26`, `targetSdk 35`, `jna 5.15.0@aar`), launcher icon assets, `<queries>` package-visibility entries for Android 11+ `LinkBrokerActivity` resolution, a pure-black `MainActivity.kt` live URL purifier/broker activator, and `./mobile/android/build_apk.sh` generating `Shuddhi-0.4.1-android-universal.apk` (`arm64-v8a`, `armeabi-v7a`, `x86_64`) plus `Shuddhi-0.4.1-android-ffi-sdk.zip`.
+- **Complete iOS SwiftPM / Xcode Project & XCFramework (`mobile/ios/`):** Added `Package.swift` (`ShuddhiKit`), `project.yml` (`XcodeGen`), pure-black SwiftUI `ShuddhiApp.swift` + `ContentView.swift`, valid `Info.plist` files for the host app, Share Sheet extension, and Safari Web Extension, and `./mobile/ios/build_ios.sh` building `ShuddhiFFI.xcframework`, `Shuddhi-0.4.1-ios-unsigned.ipa`, and `Shuddhi-0.4.1-ios-xcframework-swift.zip`.
+- **Pinned `tools/uniffi-bindgen` Tool & Complete Ecosystem Release Packaging:** Added standalone `tools/uniffi-bindgen` pinned to `uniffi =0.33.0`, added `packages/python/README.md` + `packages/npm/.npmignore` + `packaging/launchers/README.md` + extension `icons/icon128.png`, and expanded `.github/workflows/release.yml` to publish Android `.apk`/FFI SDK, iOS `.ipa`/`.xcframework`, ready-to-load Browser Extension `.zip` (with compiled WASM), `@shuddhi/wasm` `.tgz`, Python `.whl` + `.tar.gz`, cross-OS native `shuddhi_ffi` shared libs, and `Shuddhi-0.4.1-launchers.zip`.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
@@ -74,7 +81,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Tolerant RFC & Dual-Zone Parsing:** Preserves UTF-8, Punycode, IPv6, valueless flags (`?verbose`), OData `$` params, array brackets, matrix `;color=` params (while stripping `;jsessionid=`), SPA `#/...?` hash-route queries, scroll-to-text highlights (`#:~:text=`), and unescaped spaces/pipes/brackets.
 - **Native Installers & Packages Across All Platforms:** Windows NSIS setup EXE & portable ZIP (`x64`, `arm64`), macOS Universal `.pkg` & `.tar.gz` (`arm64` + `x64`), and Linux `.deb`, `.rpm`, and portable `.tar.gz` (`x64`, `arm64`).
 
-[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.2.0...v0.3.0

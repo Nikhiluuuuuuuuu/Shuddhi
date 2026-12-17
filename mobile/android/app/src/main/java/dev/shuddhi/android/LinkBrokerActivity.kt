@@ -33,7 +33,7 @@ class LinkBrokerActivity : Activity() {
         }
         val candidates = packageManager.queryIntentActivities(forward, 0)
             .map { it.activityInfo.packageName }
-            .filter { it != packageName }
+            .filter { it != packageName && it != "android" }
 
         if (candidates.isNotEmpty()) {
             forward.`package` = candidates.first()

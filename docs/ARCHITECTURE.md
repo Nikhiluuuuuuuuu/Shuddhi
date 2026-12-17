@@ -1,11 +1,11 @@
-# Shuddhi Architecture Specification (v0.4.0)
+# Shuddhi Architecture Specification (v0.4.1)
 
 ## 1. 7-Crate Cargo Workspace & Clean Boundaries
 
 Shuddhi enforces `#![forbid(unsafe_code)]` across its core, rules, probe, and WASM crates (`shuddhi-core`, `shuddhi-rules`, `shuddhi-probe`, `shuddhi-wasm`) while cleanly isolating Mozilla UniFFI bindings (`shuddhi-ffi`), the 10k+ benchmark runner (`shuddhi-bench`), and OS platform APIs (Win32, Cocoa/CoreGraphics, X11/Wayland) inside `src/platform/` and `src/daemon/`:
 
 ```text
-Cargo.toml                                 # 7-crate workspace (excludes standalone fuzz/)
+Cargo.toml                                 # 7-crate workspace (excludes standalone fuzz/ & tools/uniffi-bindgen/)
 ├── crates/
 │   ├── shuddhi-core/                      # `#![forbid(unsafe_code)]`, native + wasm32 pure engine
 │   │   ├── atomic_io.rs                   # Crash-safe write-temp -> sync_all -> .bak -> atomic rename
@@ -40,7 +40,8 @@ Cargo.toml                                 # 7-crate workspace (excludes standal
 │       ├── tray/                          # `tao` + `tray-icon` `@2x` HiDPI/Retina templates + taskbarless Win32 owner `stats_popup`
 │       ├── foreground_app.rs              # Active IDE/terminal/password-manager focus detection for auto-pause
 │       └── hotkey.rs                      # Global Undo shortcut listener (`Ctrl+Shift+Z` / `Cmd+Shift+Z`)
-├── mobile/ & packages/                    # iOS (Swift) & Android (Kotlin) UniFFI apps, Python SDK, `@shuddhi/wasm` npm package
+├── mobile/ & packages/                    # Buildable Android Gradle APK (`build_apk.sh`), iOS SwiftPM/Xcode/XCFramework (`build_ios.sh`), Python SDK, `@shuddhi/wasm`
+├── tools/uniffi-bindgen/                  # Pinned `uniffi =0.33.0` CLI generator for Kotlin & Swift bindings
 └── fuzz/                                  # Standalone `cargo-fuzz` harness with 9/9 untrusted-input parser targets
 ```
 

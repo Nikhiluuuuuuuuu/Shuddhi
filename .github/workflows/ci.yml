@@ -61,7 +61,7 @@ jobs:
         with:
           command: check
           command-arguments: advisories licenses bans sources
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
       - name: RustSec vulnerability audit
-        uses: rustsec/audit-check@v2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+        run: cargo audit --file Cargo.lock

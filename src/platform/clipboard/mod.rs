@@ -76,23 +76,22 @@ impl ClipboardBackend for SystemClipboard {
 
     fn read_snapshot(&self) -> Result<ClipboardSnapshot> {
         #[cfg(target_os = "linux")]
-        if wayland::WaylandClipboardClient::is_available() {
-            if let Ok(Some((text, html, skipped))) =
+        if wayland::WaylandClipboardClient::is_available()
+            && let Ok(Some((text, html, skipped))) =
                 wayland::WaylandClipboardClient::read_selection_text_and_html()
-            {
-                if skipped {
-                    return Ok(ClipboardSnapshot {
-                        skipped_sensitive: true,
-                        ..Default::default()
-                    });
-                }
+        {
+            if skipped {
                 return Ok(ClipboardSnapshot {
-                    text: Some(text),
-                    html,
-                    sequence: None,
-                    skipped_sensitive: false,
+                    skipped_sensitive: true,
+                    ..Default::default()
                 });
             }
+            return Ok(ClipboardSnapshot {
+                text: Some(text),
+                html,
+                sequence: None,
+                skipped_sensitive: false,
+            });
         }
 
         // Bounded retry handles transient clipboard lock contention (common on Windows when another app writes).

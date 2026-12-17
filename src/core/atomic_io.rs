@@ -69,10 +69,10 @@ pub fn write_atomic_with_backup(target: &Path, bytes: &[u8]) -> Result<()> {
     })?;
 
     #[cfg(unix)]
-    if let Some(parent) = target.parent() {
-        if let Ok(dir_handle) = File::open(parent) {
-            let _ = dir_handle.sync_all();
-        }
+    if let Some(parent) = target.parent()
+        && let Ok(dir_handle) = File::open(parent)
+    {
+        let _ = dir_handle.sync_all();
     }
     #[cfg(not(unix))]
     let _ = File::open(target).and_then(|f| f.sync_all());

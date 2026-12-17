@@ -7,11 +7,12 @@ use crate::core::error::Result;
 /// Time Complexity:  O(1) bounded file/registry lookup
 /// Space Complexity: O(P)
 pub fn load_effective_policy() -> Result<Option<EnterprisePolicy>> {
-    let mut policy = EnterprisePolicy::load_system_policy()?;
+    let policy = EnterprisePolicy::load_system_policy()?;
 
     #[cfg(target_os = "windows")]
     if let Some(reg_policy) = read_windows_registry_policy() {
-        let merged = match policy.take() {
+        let mut base = policy;
+        let merged = match base.take() {
             Some(mut existing) => {
                 if reg_policy.forced_privacy_mode.is_some() {
                     existing.forced_privacy_mode = reg_policy.forced_privacy_mode;
@@ -38,7 +39,7 @@ pub fn load_effective_policy() -> Result<Option<EnterprisePolicy>> {
             }
             None => reg_policy,
         };
-        policy = Some(merged);
+        return Ok(Some(merged));
     }
 
     Ok(policy)

@@ -11,8 +11,8 @@ use shuddhi_core::storage::LearningCache;
 /// Error surface exported across Swift, Kotlin, and Python UniFFI boundaries.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
 pub enum ShuddhiFfiError {
-    #[error("Invalid URL: {message}")]
-    InvalidUrl { message: String },
+    #[error("Invalid URL: {reason}")]
+    InvalidUrl { reason: String },
 }
 
 /// Cleaning aggressiveness preset exposed across mobile & desktop FFI clients.
@@ -92,7 +92,7 @@ pub fn clean_url_mobile(
     let cache = LearningCache::in_memory(1);
     let out = clean_url_with_cache(&cfg, &cache, &raw_url).map_err(|err| {
         ShuddhiFfiError::InvalidUrl {
-            message: err.to_string(),
+            reason: err.to_string(),
         }
     })?;
 

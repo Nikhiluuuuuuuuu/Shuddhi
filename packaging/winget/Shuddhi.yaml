@@ -16,12 +16,12 @@ Installers:
   - Architecture: x64
     InstallerType: nullsoft
     InstallerUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/Shuddhi-Setup-0.2.0-windows-x64.exe
-    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+    InstallerSha256: E13D24B59D614F8570FEC3449A5C09216915D529B12DD6B30D943888F497FC14
     Scope: user
   - Architecture: arm64
     InstallerType: nullsoft
     InstallerUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/Shuddhi-Setup-0.2.0-windows-arm64.exe
-    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+    InstallerSha256: 67ED26D5E0D2704C7A3863D45A7397C49692D6691BFDB8F89EFE8D5C14247D22
     Scope: user
 ManifestType: singleton
 ManifestVersion: 1.9.0

@@ -6,11 +6,11 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-windows-x64-portable.zip",
-      "hash": "REPLACE_WITH_RELEASE_SHA256"
+      "hash": "b78409e9b1080d0c1e8164b1b6e194bb17369943f89813279df5f42b487ae47c"
     },
     "arm64": {
       "url": "https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-windows-arm64-portable.zip",
-      "hash": "REPLACE_WITH_RELEASE_SHA256"
+      "hash": "21e1b4f5014be9f1895d6fc33398b147d15414f5b3595038ad9bfbde3032e4e5"
     }
   },
   "bin": "shuddhi.exe",

@@ -2,9 +2,24 @@ use tray_icon::Icon;
 
 use crate::core::error::{Result, ShuddhiError};
 
+#[cfg(target_os = "macos")]
 const TRAY_ICON_SIZE: u32 = 32;
+#[cfg(target_os = "macos")]
 const ACTIVE_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_active_32.rgba");
+#[cfg(target_os = "macos")]
 const PAUSED_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_paused_32.rgba");
+
+#[cfg(not(target_os = "macos"))]
+const TRAY_ICON_SIZE: u32 = 64;
+#[cfg(not(target_os = "macos"))]
+const ACTIVE_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_active_64.rgba");
+#[cfg(not(target_os = "macos"))]
+const PAUSED_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_paused_64.rgba");
+
+/// Exposes the embedded tray logo RGBA bytes and pixel dimension for the native popover header.
+pub fn active_logo_rgba() -> (&'static [u8], u32) {
+    (ACTIVE_ICON_RGBA, TRAY_ICON_SIZE)
+}
 
 /// Loads the embedded Shuddhi tray icon for either active or paused protection state.
 ///
@@ -40,14 +55,17 @@ pub fn build_tray_icon_state(paused: bool, probing: bool) -> Result<Icon> {
     }
 
     if !paused && probing {
+        let half = (TRAY_ICON_SIZE as f32 - 1.0) * 0.5;
+        let inner_sq = (half * 0.86) * (half * 0.86);
+        let outer_sq = (half * 0.98) * (half * 0.98);
         for (idx, chunk) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let x = (idx as u32) % TRAY_ICON_SIZE;
             let y = (idx as u32) / TRAY_ICON_SIZE;
-            let dx = x as f32 - 15.5;
-            let dy = y as f32 - 15.5;
+            let dx = x as f32 - half;
+            let dy = y as f32 - half;
             let dist_sq = dx * dx + dy * dy;
             // Subtle outer status ring pulse during asynchronous Clean-Probe resolution.
-            if (196.0..=235.0).contains(&dist_sq) {
+            if (inner_sq..=outer_sq).contains(&dist_sq) {
                 #[cfg(target_os = "macos")]
                 {
                     chunk[0] = 0;

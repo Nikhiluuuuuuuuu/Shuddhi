@@ -11,7 +11,7 @@ use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext, ContentFormat}
 
 use crate::core::error::{Result, ShuddhiError};
 
-pub use html_cleaner::clean_html_hyperlinks;
+pub use html_cleaner::{clean_html_hyperlinks, inspect_html_hyperlink_spoofs};
 pub use memory_clipboard::InMemoryClipboard;
 pub use privacy_guard::should_skip_clipboard_item;
 pub use watcher::{ClipboardWatcherGuard, spawn_clipboard_watcher};

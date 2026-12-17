@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -8,18 +9,24 @@ use tao::event::{Event, StartCause};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy};
 use tao::platform::run_return::EventLoopExtRunReturn;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
-use tray_icon::{TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 use crate::core::config::CleaningPreset;
 use crate::core::error::{Result, ShuddhiError};
 use crate::platform::notifications::middle_truncate;
 
 use super::icons::build_tray_icon_state;
+use super::popover::PopoverWindow;
+
+/// Interactive onboarding test URL with social-graph identity leak (`si=`), tracking tags, and `#t=42`.
+pub const DEMO_DIRTY_URL: &str =
+    "https://youtu.be/dQw4w9WgXcQ?si=demoShareTok99&utm_source=onboarding&fbclid=IwAR_demo&t=42";
 
 const ID_STATUS: &str = "shuddhi.status";
 const ID_CLEANED: &str = "shuddhi.cleaned";
 const ID_SCORECARD: &str = "shuddhi.scorecard";
 const ID_XRAY: &str = "shuddhi.xray";
+const ID_OPEN_POPOVER: &str = "shuddhi.open_popover";
 const ID_TOGGLE_PAUSE: &str = "shuddhi.toggle_pause";
 const ID_HYBRID: &str = "shuddhi.hybrid_mode";
 const ID_PRESET_CONSERVATIVE: &str = "shuddhi.preset.conservative";
@@ -29,13 +36,51 @@ const ID_PRESET_SHARE_READY: &str = "shuddhi.preset.share_ready";
 const ID_UNDO: &str = "shuddhi.undo";
 const ID_QUIT: &str = "shuddhi.quit";
 
-/// Control command sent from the native OS tray menu (or global hotkey) to the clipboard worker.
+/// Semantic category for color-coded diff pills inside the X-Ray popover.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PopoverChipKind {
+    Tracker,
+    IdentityLeak,
+    Functional,
+    Guardrail,
+}
+
+/// Color-coded parameter badge inside a recent X-Ray entry card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PopoverChip {
+    pub key: String,
+    pub kind: PopoverChipKind,
+}
+
+/// Recent purified link shown inside the tray popover UI (ring buffer of up to 5 entries).
+#[derive(Debug, Clone)]
+pub struct CleanedLinkEntry {
+    pub id: u64,
+    pub host: String,
+    pub original_url: String,
+    pub cleaned_url: String,
+    pub chips: Vec<PopoverChip>,
+    pub unwrapped_hops: usize,
+    pub bytes_saved: usize,
+    pub badge: Option<String>,
+    pub undone: bool,
+}
+
+/// Control command sent from the native OS tray menu, popover UI, or global hotkey to the worker.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrayCommand {
     TogglePause,
     SetHybridMode(bool),
     SetPreset(CleaningPreset),
     UndoLast,
+    UndoAndKeepParam {
+        entry_id: u64,
+        host: String,
+        key: String,
+        original_url: String,
+    },
+    CopyDemoUrl,
+    DismissOnboarding,
     Quit,
 }
 
@@ -67,9 +112,13 @@ pub struct TraySharedState {
     pub hops_bypassed: AtomicUsize,
     pub bytes_stripped: AtomicUsize,
     pub can_undo: AtomicBool,
+    next_entry_id: AtomicUsize,
+    onboarding_active: AtomicBool,
+    onboarding_demo_cleaned: AtomicBool,
     active_preset: Mutex<CleaningPreset>,
     paused_app_name: Mutex<Option<String>>,
     last_xray_summary: Mutex<String>,
+    recent_links: Mutex<VecDeque<CleanedLinkEntry>>,
 }
 
 impl TraySharedState {
@@ -84,9 +133,66 @@ impl TraySharedState {
             hops_bypassed: AtomicUsize::new(0),
             bytes_stripped: AtomicUsize::new(0),
             can_undo: AtomicBool::new(can_undo),
+            next_entry_id: AtomicUsize::new(1),
+            onboarding_active: AtomicBool::new(false),
+            onboarding_demo_cleaned: AtomicBool::new(false),
             active_preset: Mutex::new(CleaningPreset::Balanced),
             paused_app_name: Mutex::new(None),
             last_xray_summary: Mutex::new("Waiting for first URL".to_owned()),
+            recent_links: Mutex::new(VecDeque::with_capacity(5)),
+        }
+    }
+
+    pub fn with_onboarding(self, active: bool) -> Self {
+        self.set_onboarding_active(active);
+        self
+    }
+
+    pub fn onboarding_active(&self) -> bool {
+        self.onboarding_active.load(Ordering::Relaxed)
+    }
+
+    pub fn set_onboarding_active(&self, active: bool) {
+        self.onboarding_active.store(active, Ordering::Relaxed);
+    }
+
+    pub fn onboarding_demo_cleaned(&self) -> bool {
+        self.onboarding_demo_cleaned.load(Ordering::Relaxed)
+    }
+
+    pub fn set_onboarding_demo_cleaned(&self, cleaned: bool) {
+        self.onboarding_demo_cleaned
+            .store(cleaned, Ordering::Relaxed);
+    }
+
+    /// Prepends a recent X-Ray entry into the 5-slot ring buffer and detects live demo purification.
+    pub fn push_recent_entry(&self, mut entry: CleanedLinkEntry) {
+        entry.id = self.next_entry_id.fetch_add(1, Ordering::Relaxed) as u64;
+        if self.onboarding_active.load(Ordering::Relaxed)
+            && (entry.original_url == DEMO_DIRTY_URL || entry.cleaned_url.contains("dQw4w9WgXcQ"))
+        {
+            self.onboarding_demo_cleaned.store(true, Ordering::Relaxed);
+        }
+        if let Ok(mut guard) = self.recent_links.lock() {
+            guard.push_front(entry);
+            while guard.len() > 5 {
+                guard.pop_back();
+            }
+        }
+    }
+
+    pub fn recent_entries(&self) -> Vec<CleanedLinkEntry> {
+        self.recent_links
+            .lock()
+            .map(|guard| guard.iter().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn mark_entry_undone(&self, entry_id: u64) {
+        if let Ok(mut guard) = self.recent_links.lock()
+            && let Some(item) = guard.iter_mut().find(|e| e.id == entry_id)
+        {
+            item.undone = true;
         }
     }
 
@@ -223,6 +329,8 @@ pub fn run_tray_event_loop(
         None,
     );
     let xray_item = MenuItem::with_id(ID_XRAY, "Last X-Ray: Waiting for first URL", false, None);
+    let open_popover_item =
+        MenuItem::with_id(ID_OPEN_POPOVER, "Open X-Ray & Demo Popover...", true, None);
     let pause_item = MenuItem::with_id(ID_TOGGLE_PAUSE, "Pause Protection", true, None);
     let hybrid_item = CheckMenuItem::with_id(
         ID_HYBRID,
@@ -284,6 +392,7 @@ pub fn run_tray_event_loop(
         &cleaned_item,
         &scorecard_item,
         &xray_item,
+        &open_popover_item,
         &sep1,
         &pause_item,
         &hybrid_item,
@@ -298,11 +407,13 @@ pub fn run_tray_event_loop(
 
     let mut tray_menu_opt = Some(tray_menu);
     let mut tray_icon: Option<TrayIcon> = None;
+    let mut popover: Option<PopoverWindow> = None;
     let tray_temp_dir = data_dir.join("tray-icons");
     let mut build_error: Option<String> = None;
     let mut last_rendered = RenderedIconState::Active;
+    let open_onboarding_on_start = shared.onboarding_active();
 
-    event_loop.run_return(|event, _, control_flow| {
+    event_loop.run_return(|event, window_target, control_flow| {
         *control_flow = ControlFlow::Wait;
 
         match event {
@@ -313,6 +424,7 @@ pub fn run_tray_event_loop(
                     let builder = TrayIconBuilder::new()
                         .with_id("shuddhi.tray")
                         .with_menu(Box::new(menu))
+                        .with_menu_on_left_click(false)
                         .with_tooltip("Shuddhi — Active")
                         .with_icon(active_icon.clone())
                         .with_icon_as_template(cfg!(target_os = "macos"))
@@ -328,6 +440,28 @@ pub fn run_tray_event_loop(
                             *control_flow = ControlFlow::Exit;
                         }
                     }
+                }
+                if popover.is_none()
+                    && build_error.is_none()
+                    && let Ok(pop) = PopoverWindow::create(window_target, open_onboarding_on_start)
+                {
+                    popover = Some(pop);
+                }
+            }
+            Event::WindowEvent {
+                window_id, event, ..
+            } => {
+                if let Some(ref mut pop) = popover
+                    && pop.id() == window_id
+                {
+                    pop.handle_window_event(&event, &shared, &cmd_tx);
+                }
+            }
+            Event::RedrawRequested(window_id) => {
+                if let Some(ref mut pop) = popover
+                    && pop.id() == window_id
+                {
+                    let _ = pop.render(&shared);
                 }
             }
             Event::UserEvent(TrayLoopEvent::RefreshUi) => {
@@ -347,14 +481,25 @@ pub fn run_tray_event_loop(
                     &paused_icon,
                     &mut last_rendered,
                 );
+                if let Some(ref pop) = popover {
+                    pop.request_redraw();
+                }
             }
             Event::UserEvent(TrayLoopEvent::ExternalStop) => {
+                popover.take();
                 tray_icon.take();
                 *control_flow = ControlFlow::Exit;
             }
             Event::UserEvent(TrayLoopEvent::Menu(menu_event)) => {
                 let id = menu_event.id.as_ref();
                 match id {
+                    ID_OPEN_POPOVER => {
+                        if let Some(ref mut pop) = popover {
+                            pop.toggle(None);
+                        } else if let Ok(pop) = PopoverWindow::create(window_target, true) {
+                            popover = Some(pop);
+                        }
+                    }
                     ID_TOGGLE_PAUSE => {
                         let _ = cmd_tx.send(TrayCommand::TogglePause);
                     }
@@ -378,16 +523,32 @@ pub fn run_tray_event_loop(
                     }
                     ID_QUIT => {
                         let _ = cmd_tx.send(TrayCommand::Quit);
+                        popover.take();
                         tray_icon.take();
                         *control_flow = ControlFlow::Exit;
                     }
                     _ => {}
                 }
             }
+            Event::UserEvent(TrayLoopEvent::TrayIcon(TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                position,
+                ..
+            })) => {
+                if let Some(ref mut pop) = popover {
+                    pop.toggle(Some(position));
+                } else if let Ok(mut pop) = PopoverWindow::create(window_target, false) {
+                    pop.show_anchored(Some(position));
+                    popover = Some(pop);
+                }
+            }
             Event::UserEvent(TrayLoopEvent::TrayIcon(_)) => {}
             _ => {}
         }
     });
+
+    popover.take();
 
     TrayIconEvent::set_event_handler::<fn(TrayIconEvent)>(None);
     MenuEvent::set_event_handler::<fn(MenuEvent)>(None);

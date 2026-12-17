@@ -9,16 +9,14 @@ use crate::core::config::NotificationPolicy;
 use crate::core::model::CleaningOutcome;
 use crate::core::text::UrlSpan;
 use crate::core::text::url_scanner::replace_url_spans;
-use crate::intelligence::pipeline::CleaningEngine;
-use crate::intelligence::verifier::is_probable_shortlink;
+use crate::engine::CleaningEngine;
 use crate::platform::clipboard::ClipboardBackend;
 use crate::platform::notifications::{
     NotificationPayload, Notifier, extract_clean_host, middle_truncate,
 };
-use crate::platform::tray::{
-    CleanedLinkEntry, PopoverChip, PopoverChipKind, TrayLoopEvent, TraySharedState,
-};
+use crate::platform::tray::{TrayLoopEvent, TraySharedState};
 use crate::storage::UndoHistory;
+use crate::verifier::is_probable_shortlink;
 
 use super::clipboard_processor::{ClipboardDigest, diff_stripped_query_keys};
 use super::daemon_log::DaemonLog;
@@ -154,41 +152,16 @@ pub(crate) fn spawn_probe_worker<C: ClipboardBackend + 'static, N: Notifier + 's
                             );
                         }
                         if let Some(bridge) = tray_bridge_clone(&tray_bridge) {
-                            let host = extract_clean_host(&improved_url)
-                                .unwrap_or_else(|| "link".to_owned());
                             let hops_added = usize::from(
                                 Url::parse(&job.report.cleaned_url)
                                     .map(|u| is_probable_shortlink(&u))
                                     .unwrap_or(false),
                             );
                             let saved_bytes = current_clip.len().saturating_sub(updated_clip.len());
-                            let xray = if extra_keys.is_empty() {
-                                format!("Verified · {host}")
-                            } else {
-                                format!("-{} verified · {host}", extra_keys.len())
-                            };
-                            bridge.shared.push_recent_entry(CleanedLinkEntry {
-                                id: 0,
-                                host: host.clone(),
-                                original_url: job.report.cleaned_url.clone(),
-                                cleaned_url: improved_url.clone(),
-                                chips: extra_keys
-                                    .iter()
-                                    .map(|k| PopoverChip {
-                                        key: k.clone(),
-                                        kind: PopoverChipKind::Tracker,
-                                    })
-                                    .collect(),
-                                unwrapped_hops: hops_added,
-                                bytes_saved: saved_bytes,
-                                badge: Some("Verified via Clean-Probe".to_owned()),
-                                undone: false,
-                            });
                             bridge.shared.record_clean_stats(
                                 extra_keys.len(),
                                 hops_added,
                                 saved_bytes,
-                                xray,
                             );
                             bridge.refresh();
                         }

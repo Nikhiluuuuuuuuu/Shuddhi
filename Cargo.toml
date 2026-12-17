@@ -12,7 +12,7 @@ resolver = "2"
 
 [package]
 name = "shuddhi"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Ultra-lightweight, zero-config intelligent cross-platform URL tracker purifier, redirect unwrapper, and hidden system-tray utility."
@@ -43,6 +43,7 @@ serde_json = "1.0"
 shuddhi-core = { path = "crates/shuddhi-core" }
 shuddhi-probe = { path = "crates/shuddhi-probe" }
 shuddhi-rules = { path = "crates/shuddhi-rules" }
+fontdue = { version = "0.9", default-features = false, features = ["std"] }
 softbuffer = { version = "0.4", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
 tao = "0.37"
 thiserror = "2.0"

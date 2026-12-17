@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand, ValueEnum};
 
 use crate::core::config::{CleaningPreset, ClipboardScope, NotificationPolicy, PrivacyMode};
-use crate::intelligence::priors::RuleSourceFormat;
+use crate::priors::RuleSourceFormat;
 
 use super::completions::ShellArg;
 

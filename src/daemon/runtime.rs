@@ -8,7 +8,7 @@ use crossbeam_channel::{Receiver, RecvTimeoutError, bounded, select};
 
 use crate::core::config::{PrivacyMode, RuntimeConfig};
 use crate::core::error::{Result, ShuddhiError};
-use crate::intelligence::pipeline::CleaningEngine;
+use crate::engine::CleaningEngine;
 use crate::platform::clipboard::{ClipboardBackend, SystemClipboard, spawn_clipboard_watcher};
 use crate::platform::hotkey::spawn_global_undo_hotkey;
 use crate::platform::notifications::{DesktopNotifier, Notifier};
@@ -25,17 +25,8 @@ use super::single_instance::{InstanceLockGuard, request_undo};
 /// Runs Shuddhi's clipboard purifier with a cross-OS system tray icon (when a graphical desktop
 /// is available) or falls back cleanly to headless daemon mode on terminal-only Linux hosts.
 pub fn run_hidden_daemon(explicit_data_dir: Option<&Path>, debug_unsafe_raw: bool) -> Result<()> {
-    let mut probe_cfg = RuntimeConfig::default();
-    if let Some(dir) = explicit_data_dir {
-        probe_cfg.data_dir = Some(dir.to_path_buf());
-    }
-    let is_first_run = !probe_cfg.config_file_path().exists();
-
     let mut config = RuntimeConfig::load_or_default(explicit_data_dir)?;
     config.debug_unsafe_raw |= debug_unsafe_raw;
-    if is_first_run {
-        let _ = config.save();
-    }
     let data_dir = config.resolved_data_dir();
     let lock = InstanceLockGuard::acquire(&data_dir)?;
     let log = DaemonLog::with_raw_logging(&data_dir, config.debug_unsafe_raw);
@@ -88,9 +79,7 @@ pub fn run_hidden_daemon(explicit_data_dir: Option<&Path>, debug_unsafe_raw: boo
 
     let (event_loop, proxy) = create_tray_event_loop();
     let shared = Arc::new(
-        TraySharedState::new(initial_hybrid, initial_can_undo)
-            .with_preset(initial_preset)
-            .with_onboarding(is_first_run),
+        TraySharedState::new(initial_hybrid, initial_can_undo).with_preset(initial_preset),
     );
     let (cmd_tx, cmd_rx) = bounded::<TrayCommand>(16);
 
@@ -240,7 +229,6 @@ fn run_worker_loop<C: ClipboardBackend + 'static, N: Notifier + 'static>(
                     while hotkey_rx.try_recv().is_ok() {}
                     match processor.undo_last() {
                         Ok(Some(_)) => {
-                            shared.set_last_xray("Restored via global hotkey");
                             log.info("Executed Undo via global hotkey.");
                         }
                         Ok(None) => {}
@@ -284,32 +272,6 @@ fn run_worker_loop<C: ClipboardBackend + 'static, N: Notifier + 'static>(
                             log.warn(&format!("Undo failed: {err}"));
                         }
                         shared.can_undo.store(processor.has_undo_history(), Ordering::Relaxed);
-                        let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
-                    }
-                    Ok(TrayCommand::UndoAndKeepParam {
-                        entry_id,
-                        host,
-                        key,
-                        original_url,
-                    }) => {
-                        if let Err(err) =
-                            processor.undo_and_keep_param(entry_id, &host, &key, &original_url)
-                        {
-                            log.warn(&format!("Undo+Keep ?{key} failed: {err}"));
-                        }
-                        let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
-                    }
-                    Ok(TrayCommand::CopyDemoUrl) => {
-                        if let Err(err) = processor.copy_demo_url() {
-                            log.warn(&format!("Demo copy failed: {err}"));
-                        }
-                        shared.can_undo.store(processor.has_undo_history(), Ordering::Relaxed);
-                        let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
-                    }
-                    Ok(TrayCommand::DismissOnboarding) => {
-                        shared.set_onboarding_active(false);
-                        shared.set_onboarding_demo_cleaned(false);
-                        let _ = processor.engine.config.save();
                         let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
                     }
                     Ok(TrayCommand::Quit) | Err(_) => {

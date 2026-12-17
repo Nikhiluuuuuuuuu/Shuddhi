@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
 use shuddhi::core::config::{PrivacyMode, RuntimeConfig};
-use shuddhi::intelligence::features::compute_entropy_metrics;
-use shuddhi::intelligence::pipeline::clean_url_with_cache;
+use shuddhi::engine::clean_url_with_cache;
+use shuddhi::features::compute_entropy_metrics;
 use shuddhi::storage::LearningCache;
 
 #[derive(Debug, Deserialize)]
@@ -235,7 +235,7 @@ fn spoofed_userinfo_and_path_confusion_never_poison_probe_queue() {
 
 #[test]
 fn queryless_url_and_non_url_fast_paths_execute_cleanly() {
-    use shuddhi::intelligence::pipeline::clean_text_with_cache;
+    use shuddhi::engine::clean_text_with_cache;
 
     let config = RuntimeConfig {
         privacy_mode: PrivacyMode::StrictOffline,
@@ -284,8 +284,8 @@ fn signed_urls_and_state_changing_action_links_short_circuit_atomically() {
 #[test]
 fn signed_rule_pack_and_share_ready_preset_integrate_into_cleaning_engine() {
     use shuddhi::core::config::CleaningPreset;
-    use shuddhi::intelligence::pipeline::CleaningEngine;
-    use shuddhi::intelligence::priors::{
+    use shuddhi::engine::CleaningEngine;
+    use shuddhi::priors::{
         RulePack, RuleSourceFormat, ed25519_public_key_from_seed, parse_external_rules,
     };
     use shuddhi::storage::{LearnedSource, LearnedVerdict};

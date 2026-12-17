@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use shuddhi::core::config::RuntimeConfig;
-use shuddhi::intelligence::pipeline::clean_url_with_cache;
+use shuddhi::engine::clean_url_with_cache;
 use shuddhi::storage::{LearnedSource, LearnedVerdict, LearningCache, UndoHistory};
 
 fn unique_temp_dir(label: &str) -> PathBuf {

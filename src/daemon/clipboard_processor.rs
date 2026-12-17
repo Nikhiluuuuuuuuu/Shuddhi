@@ -6,9 +6,8 @@ use url::Url;
 
 use crate::core::config::{CleaningPreset, NotificationPolicy, PrivacyMode};
 use crate::core::error::Result;
-use crate::core::model::{DecisionSource, PrivacyImpact, TextCleaningOutcome};
-use crate::intelligence::pipeline::CleaningEngine;
-use crate::intelligence::verifier::is_probable_shortlink;
+use crate::core::model::TextCleaningOutcome;
+use crate::engine::CleaningEngine;
 use crate::platform::clipboard::{
     ClipboardBackend, clean_html_hyperlinks, inspect_html_hyperlink_spoofs,
 };
@@ -16,10 +15,9 @@ use crate::platform::foreground_app::{active_foreground_app, is_sensitive_or_dev
 use crate::platform::notifications::{
     NotificationPayload, Notifier, extract_clean_host, format_cleaned_notification, middle_truncate,
 };
-use crate::platform::tray::{
-    CleanedLinkEntry, DEMO_DIRTY_URL, PopoverChip, PopoverChipKind, TrayLoopEvent, TraySharedState,
-};
+use crate::platform::tray::{TrayLoopEvent, TraySharedState};
 use crate::storage::{LearnedSource, LearnedVerdict, LearningCache, UndoHistory, UndoRecord};
+use crate::verifier::is_probable_shortlink;
 
 use super::daemon_log::{DaemonLog, fnv1a_bytes};
 use super::probe_worker::{ProbeJob, TrayUiBridge, spawn_probe_worker};
@@ -278,77 +276,6 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
         Ok(restored)
     }
 
-    /// Saves a persistent `(domain, key)` keep override from an X-Ray popover chip and restores the URL.
-    pub fn undo_and_keep_param(
-        &mut self,
-        entry_id: u64,
-        host: &str,
-        key: &str,
-        original_url: &str,
-    ) -> Result<String> {
-        {
-            let mut cache = self.engine.cache.write().map_err(|_| {
-                crate::core::error::ShuddhiError::StorageCorruption {
-                    path: "learning_cache".to_owned(),
-                    reason: "learning cache lock poisoned".to_owned(),
-                }
-            })?;
-            cache.record(
-                host,
-                key,
-                LearnedVerdict::Functional,
-                LearnedSource::UserUndoOverride,
-                1.0,
-            );
-            cache.save()?;
-        }
-
-        let recleaned = self.engine.clean_text(original_url);
-        let restored = if recleaned
-            .reports
-            .iter()
-            .any(|r| r.removed_params.iter().any(|p| p.key == key))
-        {
-            original_url.to_owned()
-        } else {
-            recleaned.cleaned_text
-        };
-
-        let seq = self.clipboard.sequence_number();
-        let digest = ClipboardDigest::from_parts(&restored, None, seq);
-        if let Ok(mut guard) = self.last_written.lock() {
-            *guard = Some(digest);
-        }
-        self.last_observed = Some(digest);
-        self.clipboard.write_text(&restored)?;
-
-        if let Some(bridge) = self.tray_bridge.lock().ok().and_then(|g| g.clone()) {
-            bridge.shared.mark_entry_undone(entry_id);
-            bridge.shared.set_last_xray(format!("Kept ?{key} · {host}"));
-            bridge.refresh();
-        }
-
-        if self.engine.config.notification_policy != NotificationPolicy::Silent {
-            let _ = self.notifier.notify(&NotificationPayload::new(
-                format!("Kept ?{key} · {host}"),
-                middle_truncate(&restored, 64),
-                Some("Saved exception to on-device memory".to_owned()),
-            ));
-        }
-
-        Ok(restored)
-    }
-
-    /// Writes the sample onboarding link to the real clipboard and executes the live 5-layer cleaner.
-    pub fn copy_demo_url(&mut self) -> Result<Option<TextCleaningOutcome>> {
-        self.last_observed = None;
-        if let Ok(mut guard) = self.last_written.lock() {
-            *guard = None;
-        }
-        self.clipboard.write_text(DEMO_DIRTY_URL)?;
-        self.process_once()
-    }
-
     /// Reads the current clipboard snapshot once, respects concealed password-manager markers,
     /// cleans plain text and HTML hyperlinks, writes purified output, and updates Undo state.
     pub fn process_once(&mut self) -> Result<Option<TextCleaningOutcome>> {
@@ -583,44 +510,31 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
     }
 
     fn update_tray_on_outcome(&self, outcome: &TextCleaningOutcome) {
+        if !outcome.changed {
+            return;
+        }
         let Some(bridge) = self.tray_bridge.lock().ok().and_then(|g| g.clone()) else {
             return;
         };
 
-        if outcome.changed {
-            let params_removed = outcome.total_params_removed;
-            let hops_removed = outcome
-                .reports
-                .iter()
-                .map(|r| r.unwrapped_hops.len())
-                .sum::<usize>();
-            let bytes_saved = outcome
-                .original_text
-                .len()
-                .saturating_sub(outcome.cleaned_text.len());
-            let xray = format_xray_summary(outcome);
-            let entry = build_recent_entry(outcome, hops_removed, bytes_saved, None);
-            bridge.shared.push_recent_entry(entry);
-            bridge
-                .shared
-                .record_clean_stats(params_removed, hops_removed, bytes_saved, xray);
-            bridge
-                .shared
-                .can_undo
-                .store(self.has_undo_history(), Ordering::Relaxed);
-            bridge.refresh();
-        } else if let Some(first_warn) = outcome.security_warnings.first() {
-            let msg = format!("Warning · {}", first_warn.host);
-            let entry = build_recent_entry(outcome, 0, 0, Some(first_warn.summary.clone()));
-            bridge.shared.push_recent_entry(entry);
-            bridge.shared.set_last_xray(msg);
-            bridge.refresh();
-        } else if let Some(guard_note) = detect_guardrail_xray(outcome) {
-            let entry = build_recent_entry(outcome, 0, 0, Some(guard_note.clone()));
-            bridge.shared.push_recent_entry(entry);
-            bridge.shared.set_last_xray(guard_note);
-            bridge.refresh();
-        }
+        let params_removed = outcome.total_params_removed;
+        let hops_removed = outcome
+            .reports
+            .iter()
+            .map(|r| r.unwrapped_hops.len())
+            .sum::<usize>();
+        let bytes_saved = outcome
+            .original_text
+            .len()
+            .saturating_sub(outcome.cleaned_text.len());
+        bridge
+            .shared
+            .record_clean_stats(params_removed, hops_removed, bytes_saved);
+        bridge
+            .shared
+            .can_undo
+            .store(self.has_undo_history(), Ordering::Relaxed);
+        bridge.refresh();
     }
 
     fn dispatch_cleaned_notification(&self, outcome: &TextCleaningOutcome) {
@@ -637,147 +551,6 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
 
     pub fn engine(&self) -> &CleaningEngine {
         &self.engine
-    }
-}
-
-fn format_xray_summary(outcome: &TextCleaningOutcome) -> String {
-    let mut keys: Vec<String> = Vec::new();
-    let mut identity_keys: Vec<String> = Vec::new();
-    for report in &outcome.reports {
-        for param in &report.removed_params {
-            if param.key != "wrapper" && !keys.iter().any(|k| k == &param.key) {
-                keys.push(param.key.clone());
-                if param.privacy_impact == PrivacyImpact::IdentityLeak {
-                    identity_keys.push(param.key.clone());
-                }
-            }
-        }
-    }
-    let host = outcome
-        .reports
-        .first()
-        .and_then(|r| extract_clean_host(&r.cleaned_url))
-        .unwrap_or_else(|| "link".to_owned());
-
-    if let Some(id_key) = identity_keys.first() {
-        format!("Identity leak ({id_key}) · {host}")
-    } else if !keys.is_empty() {
-        let shown: Vec<&str> = keys.iter().take(2).map(String::as_str).collect();
-        let extra = keys.len().saturating_sub(shown.len());
-        let suffix = if extra > 0 {
-            format!(", +{extra}")
-        } else {
-            String::new()
-        };
-        format!("-{} ({}{suffix}) · {host}", keys.len(), shown.join(", "))
-    } else if outcome.reports.iter().any(|r| !r.unwrapped_hops.is_empty()) {
-        format!("Unwrapped redirect · {host}")
-    } else {
-        format!("Cleaned · {host}")
-    }
-}
-
-fn detect_guardrail_xray(outcome: &TextCleaningOutcome) -> Option<String> {
-    for report in &outcome.reports {
-        let host = extract_clean_host(&report.cleaned_url).unwrap_or_else(|| "link".to_owned());
-        for kept in &report.kept_params {
-            let reason = kept.reason.to_ascii_lowercase();
-            if reason.contains("signature") || reason.contains("signed") {
-                return Some(format!("Signed URL Protected · {host}"));
-            }
-            if reason.contains("oauth") || reason.contains("auth") {
-                return Some(format!("Auth Token Protected · {host}"));
-            }
-        }
-    }
-    None
-}
-
-fn build_recent_entry(
-    outcome: &TextCleaningOutcome,
-    unwrapped_hops: usize,
-    bytes_saved: usize,
-    explicit_badge: Option<String>,
-) -> CleanedLinkEntry {
-    let mut chips = Vec::new();
-    let mut has_identity_leak = false;
-
-    for report in &outcome.reports {
-        for param in &report.removed_params {
-            if param.key == "wrapper"
-                || chips
-                    .iter()
-                    .any(|c: &PopoverChip| c.key.eq_ignore_ascii_case(&param.key))
-            {
-                continue;
-            }
-            let kind = if param.privacy_impact == PrivacyImpact::IdentityLeak {
-                has_identity_leak = true;
-                PopoverChipKind::IdentityLeak
-            } else {
-                PopoverChipKind::Tracker
-            };
-            chips.push(PopoverChip {
-                key: param.key.clone(),
-                kind,
-            });
-        }
-        for kept in &report.kept_params {
-            if chips
-                .iter()
-                .any(|c: &PopoverChip| c.key.eq_ignore_ascii_case(&kept.key))
-            {
-                continue;
-            }
-            let kind = if kept.source == DecisionSource::Layer1Guardrail {
-                PopoverChipKind::Guardrail
-            } else {
-                PopoverChipKind::Functional
-            };
-            chips.push(PopoverChip {
-                key: kept.key.clone(),
-                kind,
-            });
-        }
-    }
-
-    let first_url = outcome
-        .reports
-        .first()
-        .map(|r| r.cleaned_url.as_str())
-        .unwrap_or(&outcome.cleaned_text);
-    let orig_url = outcome
-        .reports
-        .first()
-        .map(|r| r.original_url.clone())
-        .unwrap_or_else(|| outcome.original_text.clone());
-    let host = extract_clean_host(first_url)
-        .or_else(|| outcome.security_warnings.first().map(|w| w.host.clone()))
-        .unwrap_or_else(|| "link".to_owned());
-
-    let badge = explicit_badge.or_else(|| {
-        if has_identity_leak {
-            Some("Identity Leak Blocked".to_owned())
-        } else if unwrapped_hops > 0 {
-            Some(format!(
-                "{unwrapped_hops} Redirect Hop{} Unwrapped",
-                if unwrapped_hops == 1 { "" } else { "s" }
-            ))
-        } else {
-            None
-        }
-    });
-
-    CleanedLinkEntry {
-        id: 0,
-        host,
-        original_url: orig_url,
-        cleaned_url: first_url.to_owned(),
-        chips,
-        unwrapped_hops,
-        bytes_saved,
-        badge,
-        undone: false,
     }
 }
 

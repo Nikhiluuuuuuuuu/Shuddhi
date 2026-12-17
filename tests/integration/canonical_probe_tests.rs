@@ -8,7 +8,7 @@ use url::Url;
 
 use shuddhi::core::config::RuntimeConfig;
 use shuddhi::core::model::PendingProbeTarget;
-use shuddhi::intelligence::verifier::{
+use shuddhi::verifier::{
     ProbeVerdict, resolve_shortlink_cleanly, validate_public_probe_url, validate_resolved_ip,
     verify_batch_and_isolate, verify_stripped_candidate,
 };

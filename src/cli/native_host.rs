@@ -3,7 +3,7 @@ use std::io::{Read, Write};
 use serde::{Deserialize, Serialize};
 
 use crate::core::error::{Result, ShuddhiError};
-use crate::intelligence::pipeline::CleaningEngine;
+use crate::engine::CleaningEngine;
 use crate::storage::{LearnedSource, LearnedVerdict};
 
 /// Hard frame cap (1 MiB) protecting against corrupted or malicious Native Messaging headers.
@@ -220,7 +220,7 @@ mod tests {
     use std::io::Cursor;
 
     use crate::core::config::RuntimeConfig;
-    use crate::intelligence::pipeline::CleaningEngine;
+    use crate::engine::CleaningEngine;
     use crate::storage::LearningCache;
 
     use super::*;

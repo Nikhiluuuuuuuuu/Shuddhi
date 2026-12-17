@@ -6,12 +6,12 @@ use crate::core::atomic_io::exists_primary_or_backup;
 use crate::core::config::RuntimeConfig;
 use crate::core::error::Result;
 use crate::daemon::read_running_pid;
-use crate::intelligence::priors::RulePack;
 use crate::platform::autostart::{AutostartStatus, autostart_status};
 #[cfg(target_os = "linux")]
 use crate::platform::clipboard::WaylandDataControlStatus;
 use crate::platform::clipboard::{ClipboardBackend, SystemClipboard, probe_wayland_data_control};
 use crate::platform::tray::has_graphical_session;
+use crate::priors::RulePack;
 use crate::storage::LearningCache;
 
 #[derive(Debug, Clone, Serialize)]

@@ -16,11 +16,6 @@ const ACTIVE_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_activ
 #[cfg(not(target_os = "macos"))]
 const PAUSED_ICON_RGBA: &[u8] = include_bytes!("../../../assets/icons/tray_paused_64.rgba");
 
-/// Exposes the embedded tray logo RGBA bytes and pixel dimension for the native popover header.
-pub fn active_logo_rgba() -> (&'static [u8], u32) {
-    (ACTIVE_ICON_RGBA, TRAY_ICON_SIZE)
-}
-
 /// Loads the embedded Shuddhi tray icon for either active or paused protection state.
 ///
 /// Time Complexity:  O(W * H) = O(1) constant 4 KB RGBA copy

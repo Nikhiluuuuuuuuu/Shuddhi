@@ -1,6 +1,6 @@
 use shuddhi::core::config::{ClipboardScope, RuntimeConfig};
 use shuddhi::core::text::scan_http_urls;
-use shuddhi::intelligence::pipeline::clean_text_with_cache;
+use shuddhi::engine::clean_text_with_cache;
 use shuddhi::storage::LearningCache;
 
 #[test]

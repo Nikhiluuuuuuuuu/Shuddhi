@@ -1,6 +1,6 @@
 cask "shuddhi" do
   version "0.3.1"
-  sha256 :no_check
+  sha256 "c565a345c4eb8bff2aca7121b82207a7a782716a3aa99d03bce5e61cb63054c3"
 
   url "https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v#{version}/Shuddhi-Setup-#{version}-macos-universal.pkg"
   name "Shuddhi"

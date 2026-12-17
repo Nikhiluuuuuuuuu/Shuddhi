@@ -1,6 +1,18 @@
+[workspace]
+members = [
+    "crates/shuddhi-core",
+    "crates/shuddhi-rules",
+    "crates/shuddhi-probe",
+    "crates/shuddhi-wasm",
+    "crates/shuddhi-bench",
+    ".",
+]
+exclude = ["fuzz"]
+resolver = "2"
+
 [package]
 name = "shuddhi"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Ultra-lightweight, zero-config intelligent cross-platform URL tracker purifier, redirect unwrapper, and hidden system-tray utility."
@@ -22,18 +34,19 @@ name = "shuddhi"
 path = "src/main.rs"
 
 [dependencies]
-base64 = "0.23"
 clap = { version = "4.5", features = ["derive"] }
 clipboard-rs = "0.3"
 crossbeam-channel = "0.5"
 dirs = "6.0"
-percent-encoding = "2.3"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+shuddhi-core = { path = "crates/shuddhi-core" }
+shuddhi-probe = { path = "crates/shuddhi-probe" }
+shuddhi-rules = { path = "crates/shuddhi-rules" }
+softbuffer = { version = "0.4", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
 tao = "0.37"
 thiserror = "2.0"
 tray-icon = "0.24"
-ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
 url = "2.5"
 
 [target.'cfg(windows)'.build-dependencies]
@@ -45,6 +58,8 @@ winrt-toast-reborn = "0.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 notify-rust = "4.11"
+wayland-client = "0.31"
+wl-clipboard-rs = "0.9"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 notify-rust = "4.11"

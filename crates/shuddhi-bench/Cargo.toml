@@ -1,0 +1,15 @@
+[package]
+name = "shuddhi-bench"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Stratified zero-breakage URL purification benchmark & nightly regression gate for Shuddhi"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+shuddhi-core = { path = "../shuddhi-core" }
+shuddhi-rules = { path = "../shuddhi-rules" }
+url = "2.5"

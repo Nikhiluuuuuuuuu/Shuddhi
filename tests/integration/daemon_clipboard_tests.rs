@@ -450,3 +450,137 @@ fn foreground_sensitive_app_auto_pauses_cleaning_and_resumes_in_browser() {
     assert_eq!(notes.len(), 1);
     assert!(notes[0].include_undo_action);
 }
+
+#[test]
+fn daemon_detects_visible_domain_versus_href_spoof_in_html_clipboard() {
+    use shuddhi::core::model::SecurityWarningKind;
+
+    let cfg = RuntimeConfig {
+        privacy_mode: PrivacyMode::StrictOffline,
+        notification_policy: NotificationPolicy::NotifyOnCleaned,
+        ..Default::default()
+    };
+    let engine = CleaningEngine::new(cfg, LearningCache::in_memory(64)).unwrap();
+    let clipboard = Arc::new(InMemoryClipboard::new(None));
+    clipboard.set_html_and_text(
+        Some("https://paypal.com/security"),
+        Some(r#"<a href="https://evil-phish.example/auth">https://paypal.com/security</a>"#),
+    );
+    let notifier = Arc::new(RecordingNotifier::default());
+    let undo = UndoHistory::in_memory(16);
+
+    let mut processor = ClipboardProcessor::new(
+        engine,
+        Arc::clone(&clipboard),
+        Arc::clone(&notifier),
+        undo,
+        false,
+        false,
+        None,
+    )
+    .with_foreground_probe(|| None);
+
+    let out = processor
+        .process_once()
+        .unwrap()
+        .expect("processed HTML spoof check");
+    assert_eq!(out.security_warnings.len(), 1);
+    assert_eq!(
+        out.security_warnings[0].kind,
+        SecurityWarningKind::VisibleHrefMismatch
+    );
+    let notes = notifier.sent.lock().unwrap();
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].title.contains("Security warning"));
+}
+
+#[test]
+fn popover_xray_ring_buffer_demo_copy_and_undo_keep_param_work_end_to_end() {
+    use shuddhi::platform::tray::{
+        CleanedLinkEntry, DEMO_DIRTY_URL, PopoverChip, PopoverChipKind, TraySharedState,
+    };
+
+    let shared = TraySharedState::new(false, false).with_onboarding(true);
+    for idx in 0..7 {
+        shared.push_recent_entry(CleanedLinkEntry {
+            id: 0,
+            host: format!("host-{idx}.example"),
+            original_url: format!("https://host-{idx}.example/?utm_source=x"),
+            cleaned_url: format!("https://host-{idx}.example/"),
+            chips: vec![PopoverChip {
+                key: "utm_source".to_owned(),
+                kind: PopoverChipKind::Tracker,
+            }],
+            unwrapped_hops: 0,
+            bytes_saved: 12,
+            badge: None,
+            undone: false,
+        });
+    }
+    let retained = shared.recent_entries();
+    assert_eq!(retained.len(), 5, "Popover feed must keep newest 5 entries");
+    assert_eq!(retained[0].host, "host-6.example");
+    assert_eq!(retained[4].host, "host-2.example");
+    assert!(!shared.onboarding_demo_cleaned());
+
+    let cfg = RuntimeConfig {
+        privacy_mode: PrivacyMode::StrictOffline,
+        notification_policy: NotificationPolicy::NotifyOnCleaned,
+        ..Default::default()
+    };
+    let engine = CleaningEngine::new(cfg, LearningCache::in_memory(64)).unwrap();
+    let clipboard = Arc::new(InMemoryClipboard::new(None));
+    let notifier = Arc::new(RecordingNotifier::default());
+    let undo = UndoHistory::in_memory(16);
+
+    let mut processor = ClipboardProcessor::new(
+        engine,
+        Arc::clone(&clipboard),
+        Arc::clone(&notifier),
+        undo,
+        false,
+        false,
+        None,
+    )
+    .with_foreground_probe(|| None);
+
+    // Live interactive onboarding copy + clean
+    let demo_out = processor.copy_demo_url().unwrap().expect("demo cleaned");
+    assert!(demo_out.changed);
+    assert_eq!(
+        clipboard.read_text().unwrap().as_deref(),
+        Some("https://youtu.be/dQw4w9WgXcQ?t=42")
+    );
+    shared.push_recent_entry(CleanedLinkEntry {
+        id: 0,
+        host: "youtu.be".to_owned(),
+        original_url: DEMO_DIRTY_URL.to_owned(),
+        cleaned_url: demo_out.cleaned_text.clone(),
+        chips: vec![],
+        unwrapped_hops: 0,
+        bytes_saved: 32,
+        badge: None,
+        undone: false,
+    });
+    assert!(shared.onboarding_demo_cleaned());
+
+    // Undo & Always Keep `?si` on `youtu.be` via popover chip action
+    let restored = processor
+        .undo_and_keep_param(1, "youtu.be", "si", DEMO_DIRTY_URL)
+        .unwrap();
+    assert!(
+        restored.contains("si=demoShareTok99") && !restored.contains("utm_source="),
+        "Expected ?si kept while unrelated trackers stay stripped: {restored}"
+    );
+    assert_eq!(
+        clipboard.read_text().unwrap().as_deref(),
+        Some(restored.as_str())
+    );
+
+    // Subsequent clean on same host must honor permanent exception for `si`
+    let follow_up = processor
+        .engine()
+        .clean_url("https://youtu.be/abc999?si=keepme&fbclid=IwAR01")
+        .unwrap();
+    assert_eq!(follow_up.cleaned_url, "https://youtu.be/abc999?si=keepme");
+}

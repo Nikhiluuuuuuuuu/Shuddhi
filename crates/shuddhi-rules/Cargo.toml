@@ -1,0 +1,18 @@
+[package]
+name = "shuddhi-rules"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Ed25519-signed rule pack compiler, verifier, and Chrome MV3 DNR exporter for Shuddhi"
+
+[features]
+default = ["native-fs"]
+native-fs = ["shuddhi-core/native-fs"]
+
+[dependencies]
+ed25519-dalek = "3.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+shuddhi-core = { path = "../shuddhi-core", default-features = false }
+url = "2.5"

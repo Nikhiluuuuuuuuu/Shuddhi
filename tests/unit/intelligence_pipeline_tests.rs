@@ -330,3 +330,57 @@ fn signed_rule_pack_and_share_ready_preset_integrate_into_cleaning_engine() {
         "https://www.amazon.co.uk/dp/B09XS7JWHH?th=1"
     );
 }
+
+#[test]
+fn deep_hygiene_scrubs_zero_width_watermarks_warns_on_homographs_and_tags_identity_leaks() {
+    use shuddhi::core::model::{PrivacyImpact, SecurityWarningKind, UrlLocation};
+
+    let config = RuntimeConfig::default();
+    let cache = LearningCache::in_memory(64);
+
+    // 1. Zero-width Unicode watermark inside hostname & query + Reddit social share_id
+    let dirty = "https://www.red\u{200B}dit.com/r/rust/comments/1abc12/post/?share_id=xyz987654321&context=3\u{FEFF}";
+    let cleaned = clean_url_with_cache(&config, &cache, dirty).unwrap();
+    assert!(cleaned.changed);
+    assert_eq!(
+        cleaned.cleaned_url,
+        "https://www.reddit.com/r/rust/comments/1abc12/post/?context=3"
+    );
+    assert!(
+        cleaned.removed_params.iter().any(|p| {
+            p.key == "unicode_watermark" && p.location == UrlLocation::UnicodeWatermark
+        })
+    );
+    let share_rec = cleaned
+        .removed_params
+        .iter()
+        .find(|p| p.key == "share_id")
+        .expect("share_id stripped");
+    assert_eq!(share_rec.privacy_impact, PrivacyImpact::IdentityLeak);
+
+    // 2. Mixed-script / Punycode homograph warning (`xn--80ak6aa92e.com` = Cyrillic `аррӏе.com`)
+    let spoof = clean_url_with_cache(
+        &config,
+        &cache,
+        "https://xn--80ak6aa92e.com/login?utm_source=phish",
+    )
+    .unwrap();
+    assert_eq!(spoof.cleaned_url, "https://xn--80ak6aa92e.com/login");
+    assert_eq!(spoof.security_warnings.len(), 1);
+    assert_eq!(
+        spoof.security_warnings[0].kind,
+        SecurityWarningKind::PunycodeSpoof
+    );
+
+    // 3. YouTube `si` and X `s`/`t` tagged as IdentityLeak
+    let yt = clean_url_with_cache(
+        &config,
+        &cache,
+        "https://youtu.be/dQw4w9WgXcQ?si=PersonalShareTok",
+    )
+    .unwrap();
+    assert_eq!(
+        yt.removed_params[0].privacy_impact,
+        PrivacyImpact::IdentityLeak
+    );
+}

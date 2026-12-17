@@ -796,5 +796,77 @@
     "input": "https://example.org/search?q=doc. [Final]|2026&utm_campaign=test&fbclid=IwAR0abc",
     "expected": "https://example.org/search?q=doc.%20[Final]|2026",
     "expect_changed": true
+  },
+  {
+    "name": "round7_reddit_share_id_stripped_while_context_preserved",
+    "input": "https://www.reddit.com/r/rust/comments/1abc23/title/?context=3&share_id=SecretShareToken99",
+    "expected": "https://www.reddit.com/r/rust/comments/1abc23/title/?context=3",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_instagram_igsh_social_leak_stripped",
+    "input": "https://www.instagram.com/p/C9xLmPqRsT/?igsh=MTIzNDU2Nzg5MA==",
+    "expected": "https://www.instagram.com/p/C9xLmPqRsT/",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_spotify_si_social_leak_keeps_timestamp_t",
+    "input": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=a9b8c7d6e5f4&t=45",
+    "expected": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?t=45",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_facebook_mibextid_sfnsn_stripped",
+    "input": "https://www.facebook.com/rustlang/posts/10159999?mibextid=Zxz2cZ&sfnsn=mo",
+    "expected": "https://www.facebook.com/rustlang/posts/10159999",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_tiktok_share_telemetry_keeps_q",
+    "input": "https://www.tiktok.com/@user/video/7345678901234567890?is_from_webapp=1&sender_device=pc&sec_uid=MS4wLjABAAAAx",
+    "expected": "https://www.tiktok.com/@user/video/7345678901234567890",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_cloudfront_signed_policy_untouched",
+    "input": "https://d1234.cloudfront.net/video.mp4?Policy=eyJTdGF0ZW1lbnQiOltdfQ__&Signature=AbCdEf123456&Key-Pair-Id=APKAJ2345&utm_source=portal",
+    "expected": "https://d1234.cloudfront.net/video.mp4?Policy=eyJTdGF0ZW1lbnQiOltdfQ__&Signature=AbCdEf123456&Key-Pair-Id=APKAJ2345&utm_source=portal",
+    "expect_changed": false
+  },
+  {
+    "name": "round7_imgix_signature_untouched",
+    "input": "https://assets.imgix.net/photo.png?w=800&fit=crop&s=9a8b7c6d5e4f3210&utm_medium=web",
+    "expected": "https://assets.imgix.net/photo.png?w=800&fit=crop&s=9a8b7c6d5e4f3210&utm_medium=web",
+    "expect_changed": false
+  },
+  {
+    "name": "round7_figma_node_id_preserved",
+    "input": "https://www.figma.com/design/abcXYZ123/System?node-id=102-44&t=AbCdEf123&utm_source=slack",
+    "expected": "https://www.figma.com/design/abcXYZ123/System?node-id=102-44&t=AbCdEf123",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_w3c_text_fragment_preserved_by_default",
+    "input": "https://developer.mozilla.org/en-US/docs/Web/API?utm_source=search#:~:text=declarativeNetRequest",
+    "expected": "https://developer.mozilla.org/en-US/docs/Web/API#:~:text=declarativeNetRequest",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_zero_width_watermark_scrubbed",
+    "input": "https://ex\u200Bample.org/post\u200D?id=77&utm_campaign=leak\uFEFF",
+    "expected": "https://example.org/post?id=77",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_amazon_regional_de_preserves_th_strips_search",
+    "input": "https://www.amazon.de/dp/B09XS7JWHH?th=1&psc=1&qid=1735689600&sr=8-1&keywords=headphones&tag=partner-21",
+    "expected": "https://www.amazon.de/dp/B09XS7JWHH?th=1&psc=1",
+    "expect_changed": true
+  },
+  {
+    "name": "round7_oidc_pkce_code_challenge_untouched",
+    "input": "https://idp.example.org/oauth2/auth?client_id=cli&response_type=code&code_challenge=xyz123&code_challenge_method=S256&state=st99&nonce=nn88",
+    "expected": "https://idp.example.org/oauth2/auth?client_id=cli&response_type=code&code_challenge=xyz123&code_challenge_method=S256&state=st99&nonce=nn88",
+    "expect_changed": false
   }
 ]

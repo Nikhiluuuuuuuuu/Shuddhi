@@ -9,6 +9,6 @@ pub mod windows_notify;
 
 pub use icon_asset::ensure_brand_icon_file;
 pub use notifier::{
-    DesktopNotifier, NotificationPayload, Notifier, RecordingNotifier, extract_clean_host,
-    format_cleaned_notification, middle_truncate,
+    DesktopNotifier, NotificationPayload, Notifier, RecordingNotifier, UndoCallback,
+    extract_clean_host, format_cleaned_notification, middle_truncate,
 };

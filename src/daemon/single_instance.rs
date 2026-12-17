@@ -11,10 +11,15 @@ pub fn stop_signal_path(data_dir: &Path) -> PathBuf {
     data_dir.join("shuddhi.stop")
 }
 
+pub fn undo_signal_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("shuddhi.undo")
+}
+
 /// Exclusive single-instance PID lock guard ensuring only one hidden daemon watches the clipboard.
 pub struct InstanceLockGuard {
     pid_path: PathBuf,
     stop_path: PathBuf,
+    undo_path: PathBuf,
 }
 
 impl InstanceLockGuard {
@@ -27,6 +32,7 @@ impl InstanceLockGuard {
 
         let pid_path = pid_file_path(data_dir);
         let stop_path = stop_signal_path(data_dir);
+        let undo_path = undo_signal_path(data_dir);
 
         if let Some(existing_pid) = read_running_pid(data_dir) {
             if existing_pid != std::process::id() {
@@ -34,9 +40,12 @@ impl InstanceLockGuard {
             }
         }
 
-        // Clear any stale stop sentinel left behind by a prior shutdown.
+        // Clear any stale stop/undo sentinels left behind by a prior shutdown.
         if stop_path.is_file() {
             let _ = fs::remove_file(&stop_path);
+        }
+        if undo_path.is_file() {
+            let _ = fs::remove_file(&undo_path);
         }
 
         let current_pid = std::process::id();
@@ -50,11 +59,22 @@ impl InstanceLockGuard {
         Ok(Self {
             pid_path,
             stop_path,
+            undo_path,
         })
     }
 
     pub fn stop_requested(&self) -> bool {
         self.stop_path.is_file()
+    }
+
+    /// Consumes a pending external Undo request signal if present.
+    pub fn take_undo_request(&self) -> bool {
+        if self.undo_path.is_file() {
+            let _ = fs::remove_file(&self.undo_path);
+            true
+        } else {
+            false
+        }
     }
 }
 
@@ -62,6 +82,7 @@ impl Drop for InstanceLockGuard {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.pid_path);
         let _ = fs::remove_file(&self.stop_path);
+        let _ = fs::remove_file(&self.undo_path);
     }
 }
 
@@ -80,6 +101,19 @@ pub fn request_stop(data_dir: &Path) -> Result<Option<u32>> {
         let stop_path = stop_signal_path(data_dir);
         fs::write(&stop_path, b"stop").map_err(|source| ShuddhiError::StorageIo {
             path: stop_path.display().to_string(),
+            source,
+        })?;
+    }
+    Ok(running)
+}
+
+/// Signals a running hidden daemon to perform an immediate Undo on its active history.
+pub fn request_undo(data_dir: &Path) -> Result<Option<u32>> {
+    let running = read_running_pid(data_dir);
+    if running.is_some() {
+        let undo_path = undo_signal_path(data_dir);
+        fs::write(&undo_path, b"undo").map_err(|source| ShuddhiError::StorageIo {
+            path: undo_path.display().to_string(),
             source,
         })?;
     }

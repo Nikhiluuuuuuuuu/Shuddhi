@@ -253,3 +253,80 @@ fn queryless_url_and_non_url_fast_paths_execute_cleanly() {
     assert!(!text_out.changed);
     assert_eq!(text_out.urls_found, 0);
 }
+
+#[test]
+fn signed_urls_and_state_changing_action_links_short_circuit_atomically() {
+    let config = RuntimeConfig::default();
+    let cache = LearningCache::in_memory(64);
+
+    for untouched in [
+        "https://res.cloudinary.com/demo/image/upload/s--AbCdEf12_x--/w_400/sample.jpg?utm_source=cms#utm_medium=frag",
+        "https://cdn.example.net/video/clip.mp4?token=AbCdEfGhIjKlMnOpQr&expires=1799999999&utm_source=app",
+        "https://hooks.stripe.com/receipt?t=1735689600&v1=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&utm_source=billing",
+        "https://na4.docusign.net/Signing/StartInSession.aspx?ti=9f8e7d6c5b4a3210&utm_source=email",
+        "https://artifacts.s3.amazonaws.com/dl?url=https%3A%2F%2Fexample.com&X-Amz-Signature=9f81a2b3c4d5e6f708192a3b4c5d6e7f",
+        "https://account.example.org/activate?confirm_token=8aF2k9LmP3qRsTuV&action=activate",
+        "https://auth.example.org/logout?next=%2Fgoodbye&state=9a8b7c6d",
+    ] {
+        let out = clean_url_with_cache(&config, &cache, untouched).unwrap();
+        assert_eq!(
+            out.cleaned_url, untouched,
+            "Expected untouched URL: {untouched}"
+        );
+        assert!(!out.changed, "Expected no changes on: {untouched}");
+        assert!(
+            out.pending_probe_candidates.is_empty(),
+            "Must never queue Clean-Probe on: {untouched}"
+        );
+    }
+}
+
+#[test]
+fn signed_rule_pack_and_share_ready_preset_integrate_into_cleaning_engine() {
+    use shuddhi::core::config::CleaningPreset;
+    use shuddhi::intelligence::pipeline::CleaningEngine;
+    use shuddhi::intelligence::priors::{
+        RulePack, RuleSourceFormat, ed25519_public_key_from_seed, parse_external_rules,
+    };
+    use shuddhi::storage::{LearnedSource, LearnedVerdict};
+
+    let rules = parse_external_rules(
+        "||example.org^$removeparam=custom_campaign\n||example.org^$removeparam=keep_me\n@@||example.org^$removeparam=keep_me\n",
+        RuleSourceFormat::AdGuardRemoveParam,
+    )
+    .unwrap();
+    let seed = [0x17u8; 32];
+    let pk = ed25519_public_key_from_seed(&seed);
+    let bytes = RulePack::compile_signed_bytes(&rules, &seed).unwrap();
+    let pack = RulePack::from_verified_bytes(&bytes, Some(&pk)).unwrap();
+
+    let mut cfg = RuntimeConfig::default();
+    cfg.apply_preset(CleaningPreset::ShareReady);
+
+    let mut cache = LearningCache::in_memory(32);
+    cache.record(
+        "example.org",
+        "override_keep",
+        LearnedVerdict::Functional,
+        LearnedSource::UserUndoOverride,
+        1.0,
+    );
+
+    let engine = CleaningEngine::with_rule_pack(cfg, cache, Some(pack)).unwrap();
+
+    let pack_out = engine
+        .clean_url("https://sub.example.org/post?custom_campaign=abc&keep_me=1&override_keep=2")
+        .unwrap();
+    assert_eq!(
+        pack_out.cleaned_url,
+        "https://sub.example.org/post?keep_me=1&override_keep=2"
+    );
+
+    let amazon_out = engine
+        .clean_url("https://www.amazon.co.uk/Sony-Headphones-Noise-Canceling/dp/B09XS7JWHH/ref=sr_1_1?tag=site-21&th=1")
+        .unwrap();
+    assert_eq!(
+        amazon_out.cleaned_url,
+        "https://www.amazon.co.uk/dp/B09XS7JWHH?th=1"
+    );
+}

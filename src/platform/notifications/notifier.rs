@@ -1,3 +1,4 @@
+use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use url::Url;
@@ -5,12 +6,16 @@ use url::Url;
 use crate::core::error::Result;
 use crate::core::model::TextCleaningOutcome;
 
+/// Callback triggered when a user presses an inline notification action (such as Undo).
+pub type UndoCallback = Arc<dyn Fn() + Send + Sync>;
+
 /// Immutable desktop notification payload formatted cleanly for native OS notification centers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotificationPayload {
     pub title: String,
     pub body: String,
     pub attribution: Option<String>,
+    pub include_undo_action: bool,
 }
 
 impl NotificationPayload {
@@ -24,7 +29,14 @@ impl NotificationPayload {
             title: title.into(),
             body: body.into(),
             attribution,
+            include_undo_action: false,
         }
+    }
+
+    /// Enables an inline `Undo` action button on notification platforms that support actions.
+    pub fn with_undo_action(mut self) -> Self {
+        self.include_undo_action = true;
+        self
     }
 }
 
@@ -34,12 +46,30 @@ pub trait Notifier: Send + Sync {
 }
 
 /// Native desktop toast dispatcher delegating cleanly to the active OS implementation.
-#[derive(Debug, Default)]
-pub struct DesktopNotifier;
+#[derive(Default, Clone)]
+pub struct DesktopNotifier {
+    on_undo: Option<UndoCallback>,
+}
+
+impl fmt::Debug for DesktopNotifier {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DesktopNotifier")
+            .field("has_undo_handler", &self.on_undo.is_some())
+            .finish()
+    }
+}
 
 impl DesktopNotifier {
     pub fn new() -> Self {
-        Self
+        Self { on_undo: None }
+    }
+
+    /// Creates a desktop notifier wired to invoke `on_undo` when the user clicks
+    /// the inline notification `Undo` action.
+    pub fn with_undo_handler(on_undo: UndoCallback) -> Self {
+        Self {
+            on_undo: Some(on_undo),
+        }
     }
 }
 
@@ -47,7 +77,10 @@ impl Notifier for DesktopNotifier {
     fn notify(&self, payload: &NotificationPayload) -> Result<()> {
         #[cfg(target_os = "windows")]
         {
-            crate::platform::notifications::windows_notify::send_toast(payload)
+            crate::platform::notifications::windows_notify::send_toast(
+                payload,
+                self.on_undo.clone(),
+            )
         }
         #[cfg(target_os = "macos")]
         {
@@ -55,7 +88,7 @@ impl Notifier for DesktopNotifier {
         }
         #[cfg(target_os = "linux")]
         {
-            crate::platform::notifications::linux_notify::send_toast(payload)
+            crate::platform::notifications::linux_notify::send_toast(payload, self.on_undo.clone())
         }
         #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
         {
@@ -176,7 +209,7 @@ pub fn format_cleaned_notification(outcome: &TextCleaningOutcome) -> Notificatio
 
     let attribution = Some(format!("{} · Ready to paste", format_elapsed(total_micros)));
 
-    NotificationPayload::new(title, body, attribution)
+    NotificationPayload::new(title, body, attribution).with_undo_action()
 }
 
 /// Extracts the human-readable intermediate hop host or proxy label from an unwrap audit string.

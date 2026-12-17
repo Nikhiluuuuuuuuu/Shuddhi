@@ -6,35 +6,44 @@ Shuddhi enforces strict separation between pure domain models, algorithmic intel
 
 ```text
 src/
-├── lib.rs                                 # Library crate exports
-├── main.rs                                # Single `shuddhi` binary (GUI tray + Win32 parent-console CLI)
+├── lib.rs                                 # Library crate (`#![forbid(unsafe_code)]` on core, intelligence, storage)
+├── main.rs                                # Single `shuddhi` binary (GUI tray, CLI & stdio native-host)
 ├── core/
-│   ├── config/runtime_config.rs           # Validated PrivacyMode, ClipboardScope, NotificationPolicy
+│   ├── atomic_io.rs                       # Crash-safe write-temp -> sync_all -> .bak -> atomic rename
+│   ├── config/runtime_config.rs           # Validated PrivacyMode, CleaningPreset, ClipboardScope, NotificationPolicy
 │   ├── error/shuddhi_error.rs             # Typed domain exception enum (`thiserror`)
 │   ├── model/                             # Candidate context, audit trail, cleaning outcome structs
-│   └── text/url_scanner.rs                # Linear O(N) URL scanner supporting Markdown & UTF-8 text
+│   └── text/
+│       ├── psl.rs                         # Mozilla Public Suffix List (eTLD+1) domain normalization
+│       └── url_scanner.rs                 # Linear O(N) URL scanner supporting Markdown, Punycode & UTF-8 text
 ├── intelligence/
-│   ├── guardrails/                        # Layer 1: Crypto signatures, OAuth/SSO, core functional invariants
+│   ├── guardrails/                        # Layer 1: Crypto signatures (SigV4/Imgix/Cloudinary/Stripe), OAuth, action links
 │   ├── unwrapper/                         # Layer 2: Recursive URL/Base64/path redirect & Google AMP unwrapper
 │   ├── features/                          # Layer 3a: Shannon entropy, morphology, value signatures, 18-dim vector
-│   ├── classifier/                        # Layer 3b: Compiled logistic + interaction tri-state scorer
+│   ├── classifier/                        # Layer 3b: Logistic + conformal scorer & offline F0.25 calibrator
+│   ├── priors/                            # eTLD+1 domain priors + RFC 8032 Ed25519 signed `SHUDDHI1` rule packs
 │   ├── path_and_fragment/                 # Path `/ref=...` & fragment `#utm_*` / `#:~:text=` sanitizers
-│   ├── verifier/                          # Layer 4: Streaming <head> canonical parser + SSRF-safe Clean-Probe
+│   ├── verifier/                          # Layer 4: DNS/SSRF guard, streaming <head> parser & Clean-Probe oracle
 │   └── pipeline/cleaning_pipeline.rs      # Layer 5 orchestrator & async verification coordinator
 ├── storage/
-│   ├── learning_cache.rs                  # Atomic O(1) `(host, key)` self-learning store with bounded eviction
-│   └── undo_history.rs                    # Bounded ring buffer for instant reversible clipboard restoration
+│   ├── learning_cache.rs                  # Atomic O(1) `(eTLD+1, key)` self-learning store with bounded eviction
+│   └── undo_history.rs                    # Bounded TTL ring buffer (RAM-only by default) for instant Undo & 30s re-copy learning
 ├── platform/
-│   ├── clipboard/                         # `clipboard-rs` event watcher + retry-hardened RW + InMemoryClipboard
-│   ├── notifications/                     # Native WinRT toasts (`Shuddhi`), macOS, Linux D-Bus + brand PNG
-│   ├── tray/                              # Cross-OS `tao` + `tray-icon` menu & active/paused icons
+│   ├── clipboard/                         # Privacy MIME guards, HTML hyperlink cleaner, Wayland `ext-data-control-v1`, watcher
+│   ├── notifications/                     # Native WinRT toasts (`Undo`), macOS bundle notifications, Linux transient D-Bus
+│   ├── tray/                              # Cross-OS `tao` + `tray-icon` scorecard, X-Ray, presets & template icons
+│   ├── foreground_app.rs                  # IDE/terminal/password-manager focus detection for auto-pause
+│   ├── hotkey.rs                          # Global Undo hotkey listener (`Ctrl+Shift+Z`)
 │   └── autostart/                         # Windows HKCU Run + AUMID, macOS LaunchAgent, Linux systemd/XDG
 ├── daemon/
-│   ├── single_instance.rs                 # PID lockfile & stop sentinel preventing duplicate tray instances
-│   └── service_runner.rs                  # Clipboard worker + bounded Clean-Probe + tray bridge
+│   ├── single_instance.rs                 # PID lockfile, stop & external undo sentinels
+│   └── service_runner.rs                  # Clipboard worker + bounded Clean-Probe + redacted DaemonLog + tray bridge
 └── cli/
     ├── args.rs                            # `clap` command definitions
-    └── handlers.rs                        # Subcommand handlers (`start`, `stop`, `install`, `clean`, `explain`, `undo`, ...)
+    ├── completions.rs                     # Zero-dependency Bash/Zsh/Fish/PowerShell completions
+    ├── doctor.rs                          # OS clipboard, Wayland, lock, storage & rule-pack diagnostics
+    ├── native_host.rs                     # WebExtensions 4-byte LE JSON Native Messaging host (`dev.shuddhi.native`)
+    └── handlers.rs                        # Subcommand dispatchers (`start`, `install`, `clean`, `pack`, `calibrate`, ...)
 ```
 
 ## 2. Complexity Guarantees

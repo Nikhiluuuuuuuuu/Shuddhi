@@ -1,6 +1,6 @@
 [package]
 name = "shuddhi"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Ultra-lightweight, zero-config intelligent cross-platform URL tracker purifier, redirect unwrapper, and hidden system-tray utility."

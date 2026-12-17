@@ -1,13 +1,22 @@
 use std::process::Command;
+use std::sync::Once;
 
 use notify_rust::Notification;
 
 use crate::core::error::{Result, ShuddhiError};
 use crate::platform::notifications::NotificationPayload;
 
+const MACOS_BUNDLE_ID: &str = "dev.shuddhi.agent";
+static BUNDLE_ID_INIT: Once = Once::new();
+
 /// Displays a native macOS notification banner branded strictly as `Shuddhi`,
-/// falling back to `osascript` when invoked from outside an app bundle.
+/// registering the `dev.shuddhi.agent` bundle identifier when running inside a bundle
+/// and falling back to `osascript` when invoked from an unbundled binary.
 pub fn send_toast(payload: &NotificationPayload) -> Result<()> {
+    BUNDLE_ID_INIT.call_once(|| {
+        let _ = notify_rust::set_application(MACOS_BUNDLE_ID);
+    });
+
     if Notification::new()
         .summary(&payload.title)
         .body(&payload.body)

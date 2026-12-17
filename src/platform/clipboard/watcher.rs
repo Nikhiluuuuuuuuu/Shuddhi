@@ -16,11 +16,35 @@ impl ClipboardHandler for SignalHandler {
     }
 }
 
+/// Unified shutdown handle across Win32, Cocoa, Linux X11, and Linux Wayland data-control watchers.
+pub enum ClipboardWatcherGuard {
+    Native(WatcherShutdown),
+    #[cfg(target_os = "linux")]
+    Wayland(crate::platform::clipboard::wayland::WaylandWatcherHandle),
+}
+
+impl ClipboardWatcherGuard {
+    pub fn stop(self) {
+        match self {
+            Self::Native(s) => s.stop(),
+            #[cfg(target_os = "linux")]
+            Self::Wayland(w) => w.stop(),
+        }
+    }
+}
+
 /// Spawns a native OS event-driven clipboard watcher thread returning its shutdown handle.
 ///
 /// Uses Win32 `AddClipboardFormatListener` on Windows, `NSPasteboard` change-count monitoring
-/// on macOS, and X11/Wayland listeners on Linux.
-pub fn spawn_clipboard_watcher(tx: Sender<()>) -> Result<WatcherShutdown> {
+/// on macOS, native Wayland `ext-data-control-v1`/`zwlr-data-control-manager-v1` on Linux
+/// Wayland sessions when available, and X11 `XFixes` elsewhere.
+pub fn spawn_clipboard_watcher(tx: Sender<()>) -> Result<ClipboardWatcherGuard> {
+    #[cfg(target_os = "linux")]
+    if let Some(wayland_handle) = crate::platform::clipboard::wayland::try_spawn_watcher(tx.clone())
+    {
+        return Ok(ClipboardWatcherGuard::Wayland(wayland_handle));
+    }
+
     let mut watcher: ClipboardWatcherContext<SignalHandler> = ClipboardWatcherContext::new()
         .map_err(|e| ShuddhiError::ClipboardUnavailable(e.to_string()))?;
     let shutdown = watcher
@@ -34,5 +58,5 @@ pub fn spawn_clipboard_watcher(tx: Sender<()>) -> Result<WatcherShutdown> {
         })
         .map_err(|e| ShuddhiError::ClipboardUnavailable(e.to_string()))?;
 
-    Ok(shutdown)
+    Ok(ClipboardWatcherGuard::Native(shutdown))
 }

@@ -1,6 +1,26 @@
+# Build & test artifacts
 /target/
 /dist/
+/release-assets/
 **/*.rs.bk
+*.profraw
+*.profdata
+*.pdb
 *.log
+*.tmp
+*.bak
+
+# Fuzzing corpora, artifacts & target
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+
+# OS, editor & local tooling metadata
 .DS_Store
 Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.serena/
+.env
+.env.*

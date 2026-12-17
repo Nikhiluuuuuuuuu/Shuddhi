@@ -7,12 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. 0.1.0)"
+        description: "Release version (e.g. 0.2.0)"
         required: false
-        default: "0.1.0"
+        default: "0.2.0"
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -42,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ github.event.inputs.version || github.ref_name }}"
-          if (-not $v -or $v -eq "main") { $v = "0.1.0" }
+          if (-not $v -or $v -eq "main") { $v = "0.2.0" }
           $v = $v.TrimStart('v')
           "version=$v" >> $env:GITHUB_OUTPUT
       - name: Run Windows test suite
@@ -54,10 +56,27 @@ jobs:
       - name: Build Windows Setup EXE & Portable ZIP
         shell: pwsh
         run: ./packaging/windows/build_installer.ps1 -Version "${{ steps.ver.outputs.version }}" -Target "${{ matrix.target }}"
+      - name: Sign Windows binaries (Azure Artifact Signing when configured)
+        env:
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+        if: ${{ env.AZURE_SIGNING_ENDPOINT != '' }}
+        uses: azure/artifact-signing-action@v1
+        with:
+          command: sign
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          code-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: dist
+          files-folder-filter: exe,dll
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       - uses: actions/upload-artifact@v4
         with:
           name: dist-windows-${{ matrix.arch }}
-          path: dist/*
+          path: |
+            dist/*.exe
+            dist/*.zip
 
   build-macos:
     name: macOS (Universal)
@@ -73,7 +92,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.1.0"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.2.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Run macOS test suite
         run: cargo test --lib --tests --locked
@@ -81,10 +100,23 @@ jobs:
         run: |
           chmod +x packaging/macos/build_pkg.sh packaging/macos/install.sh
           ./packaging/macos/build_pkg.sh "${{ steps.ver.outputs.version }}" universal-apple-darwin
+      - name: Notarize macOS Universal PKG (when Apple Notary credentials exist)
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+        if: ${{ env.APPLE_NOTARY_KEY != '' }}
+        run: |
+          for pkg in dist/*.pkg; do
+            xcrun notarytool submit "$pkg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_NOTARY_KEY" --wait
+            xcrun stapler staple "$pkg"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: dist-macos-universal
-          path: dist/*
+          path: |
+            dist/*.pkg
+            dist/*.tar.gz
 
   build-linux:
     name: Linux (${{ matrix.arch }})
@@ -110,7 +142,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.1.0"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.2.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Install Linux desktop & packaging dependencies
         run: |
@@ -125,7 +157,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: dist-linux-${{ matrix.arch }}
-          path: dist/*
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.tar.gz
 
   publish-release:
     name: Publish GitHub Release
@@ -137,11 +172,25 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Generate CycloneDX SBOM from Cargo.lock
+        uses: anchore/sbom-action@v0
+        with:
+          path: ./src
+          format: cyclonedx-json
+          output-file: release-assets/shuddhi.sbom.cdx.json
       - name: Generate SHA-256 checksums
         run: |
           cd release-assets
-          sha256sum * > SHA256SUMS.txt
+          sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt SHA256SUMS.txt
           cat SHA256SUMS.txt
+      - name: Generate Sigstore Build Provenance Attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release-assets/*
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

@@ -5,7 +5,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::core::atomic_io::{
+    exists_primary_or_backup, read_and_parse_with_backup, write_atomic_with_backup,
+};
 use crate::core::error::{Result, ShuddhiError};
+use crate::core::text::extract_etld_plus_one;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -87,7 +91,7 @@ impl LearningCache {
             last_modified: None,
         };
 
-        if !file_path.is_file() {
+        if !exists_primary_or_backup(&file_path) {
             return Ok(cache);
         }
 
@@ -101,7 +105,7 @@ impl LearningCache {
         let Some(ref path) = self.file_path else {
             return Ok(());
         };
-        if !path.is_file() {
+        if !exists_primary_or_backup(path) {
             return Ok(());
         }
         let mtime = fs::metadata(path).ok().and_then(|m| m.modified().ok());
@@ -116,19 +120,21 @@ impl LearningCache {
             return Ok(());
         };
         let mtime = fs::metadata(file_path).ok().and_then(|m| m.modified().ok());
-        let raw = fs::read_to_string(file_path).map_err(|source| ShuddhiError::StorageIo {
-            path: file_path.display().to_string(),
-            source,
+        let persisted: PersistedCache = read_and_parse_with_backup(file_path, |raw| {
+            serde_json::from_str::<PersistedCache>(raw).map_err(|err| err.to_string())
         })?;
-        let persisted: PersistedCache =
-            serde_json::from_str(&raw).map_err(|err| ShuddhiError::StorageCorruption {
-                path: file_path.display().to_string(),
-                reason: err.to_string(),
-            })?;
 
         self.entries.clear();
-        for entry in persisted.entries.into_iter().take(self.capacity) {
+        for mut entry in persisted.entries.into_iter().take(self.capacity) {
+            entry.host = normalize_host(&entry.host);
             let composite = make_composite_key(&entry.host, &entry.key);
+            if let Some(existing) = self.entries.get(&composite) {
+                if existing.source == LearnedSource::UserUndoOverride
+                    && entry.source != LearnedSource::UserUndoOverride
+                {
+                    continue;
+                }
+            }
             self.entries.insert(composite, entry);
         }
         self.rebuild_consensus_index();
@@ -244,7 +250,7 @@ impl LearningCache {
         self.save()
     }
 
-    /// Atomically persists the cache via temp-file write and rename.
+    /// Atomically persists the cache via `sync_all`, `.bak` preservation, and atomic rename.
     ///
     /// Time Complexity:  O(E log E) sorted deterministic serialization
     /// Space Complexity: O(E)
@@ -252,12 +258,6 @@ impl LearningCache {
         let Some(ref path) = self.file_path else {
             return Ok(());
         };
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|source| ShuddhiError::StorageIo {
-                path: parent.display().to_string(),
-                source,
-            })?;
-        }
 
         let payload = PersistedCache {
             version: 1,
@@ -270,15 +270,7 @@ impl LearningCache {
             }
         })?;
 
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, encoded).map_err(|source| ShuddhiError::StorageIo {
-            path: tmp.display().to_string(),
-            source,
-        })?;
-        fs::rename(&tmp, path).map_err(|source| ShuddhiError::StorageIo {
-            path: path.display().to_string(),
-            source,
-        })?;
+        write_atomic_with_backup(path, encoded.as_bytes())?;
         self.last_modified = fs::metadata(path).ok().and_then(|m| m.modified().ok());
         Ok(())
     }
@@ -320,8 +312,7 @@ impl LearningCache {
 }
 
 fn normalize_host(host: &str) -> String {
-    let lower = host.trim().to_ascii_lowercase();
-    lower.strip_prefix("www.").unwrap_or(&lower).to_owned()
+    extract_etld_plus_one(host)
 }
 
 fn make_composite_key(host: &str, key: &str) -> String {

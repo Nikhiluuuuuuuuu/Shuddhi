@@ -298,3 +298,149 @@ fn daemon_pause_and_undo_preserve_user_clipboard_without_loops() {
     );
     assert!(processor.process_once().unwrap().is_none());
 }
+
+#[test]
+fn recopying_raw_url_within_30s_records_negative_prior_across_etld_subdomains() {
+    let cfg = RuntimeConfig {
+        privacy_mode: PrivacyMode::StrictOffline,
+        notification_policy: NotificationPolicy::NotifyOnCleaned,
+        ..Default::default()
+    };
+    let engine = CleaningEngine::new(cfg, LearningCache::in_memory(64)).unwrap();
+    let raw_url = "https://m.shop.example.co.uk/product/42?utm_source=social";
+    let clipboard = Arc::new(InMemoryClipboard::new(Some(raw_url)));
+    let notifier = Arc::new(RecordingNotifier::default());
+    let undo = UndoHistory::in_memory(16);
+
+    let mut processor = ClipboardProcessor::new(
+        engine,
+        Arc::clone(&clipboard),
+        Arc::clone(&notifier),
+        undo,
+        false,
+        false,
+        None,
+    );
+
+    // 1. Initial copy cleans `utm_source`.
+    let first = processor.process_once().unwrap().unwrap();
+    assert!(first.changed);
+    assert_eq!(
+        clipboard.read_text().unwrap().as_deref(),
+        Some("https://m.shop.example.co.uk/product/42")
+    );
+
+    // 2. User immediately re-copies the exact raw uncleaned URL within 30s -> triggers negative prior.
+    clipboard.write_text(raw_url).unwrap();
+    let second = processor.process_once().unwrap().unwrap();
+    assert!(!second.changed);
+    assert_eq!(clipboard.read_text().unwrap().as_deref(), Some(raw_url));
+
+    // 3. Learned UserUndoOverride applies on desktop subdomain `www.shop.example.co.uk` via eTLD+1!
+    let desktop_url = "https://www.shop.example.co.uk/product/99?utm_source=social";
+    clipboard.write_text(desktop_url).unwrap();
+    let third = processor.process_once().unwrap().unwrap();
+    assert!(!third.changed);
+    assert_eq!(clipboard.read_text().unwrap().as_deref(), Some(desktop_url));
+}
+
+#[test]
+fn password_manager_concealed_clipboard_is_skipped_and_rich_html_links_are_cleaned() {
+    let cfg = RuntimeConfig {
+        privacy_mode: PrivacyMode::StrictOffline,
+        notification_policy: NotificationPolicy::NotifyOnCleaned,
+        ..Default::default()
+    };
+    let engine = CleaningEngine::new(cfg, LearningCache::in_memory(64)).unwrap();
+    let raw_secret_url = "https://vault.example.org/login?token=supersecret&utm_source=pw";
+    let clipboard = Arc::new(InMemoryClipboard::new(Some(raw_secret_url)));
+    clipboard.set_sensitive_marker("ExcludeClipboardContentFromMonitorProcessing", None);
+    let notifier = Arc::new(RecordingNotifier::default());
+    let undo = UndoHistory::in_memory(16);
+
+    let mut processor = ClipboardProcessor::new(
+        engine,
+        Arc::clone(&clipboard),
+        Arc::clone(&notifier),
+        undo,
+        false,
+        false,
+        None,
+    );
+
+    // 1. Sensitive password manager clipboard item MUST be ignored cleanly.
+    assert!(processor.process_once().unwrap().is_none());
+    assert_eq!(
+        clipboard.read_text().unwrap().as_deref(),
+        Some(raw_secret_url)
+    );
+    assert_eq!(notifier.sent.lock().unwrap().len(), 0);
+
+    // 2. Copied rich HTML hyperlink with non-URL plain text label cleans `href` while preserving label.
+    clipboard.set_html_and_text(
+        Some("Read this article"),
+        Some(r#"<a href="https://example.org/post?id=7&amp;utm_source=slack&amp;fbclid=IwAR1">Read this article</a>"#),
+    );
+    let html_res = processor.process_once().unwrap().unwrap();
+    assert!(html_res.changed);
+    assert_eq!(
+        clipboard.read_text().unwrap().as_deref(),
+        Some("Read this article")
+    );
+    assert_eq!(
+        clipboard.read_html().as_deref(),
+        Some(r#"<a href="https://example.org/post?id=7">Read this article</a>"#)
+    );
+}
+
+#[test]
+fn foreground_sensitive_app_auto_pauses_cleaning_and_resumes_in_browser() {
+    let cfg = RuntimeConfig {
+        privacy_mode: PrivacyMode::StrictOffline,
+        notification_policy: NotificationPolicy::NotifyOnCleaned,
+        auto_pause_sensitive_apps: true,
+        ..Default::default()
+    };
+    let engine = CleaningEngine::new(cfg, LearningCache::in_memory(64)).unwrap();
+    let ide_url = "https://example.org/api/v1?utm_source=devtest";
+    let clipboard = Arc::new(InMemoryClipboard::new(Some(ide_url)));
+    let notifier = Arc::new(RecordingNotifier::default());
+    let undo = UndoHistory::in_memory(16);
+
+    let focused_app = Arc::new(std::sync::Mutex::new(Some("Code.exe".to_owned())));
+    let probe_app = Arc::clone(&focused_app);
+
+    let mut processor = ClipboardProcessor::new(
+        engine,
+        Arc::clone(&clipboard),
+        Arc::clone(&notifier),
+        undo,
+        false,
+        false,
+        None,
+    )
+    .with_foreground_probe(move || probe_app.lock().ok().and_then(|g| g.clone()));
+
+    // Focused in VS Code -> must auto-pause and leave copied URL untouched.
+    assert!(processor.process_once().unwrap().is_none());
+    assert_eq!(clipboard.read_text().unwrap().as_deref(), Some(ide_url));
+
+    // Even after switching back to Firefox, the URL copied while in VS Code stays observed/untouched.
+    *focused_app.lock().unwrap() = Some("firefox.exe".to_owned());
+    assert!(processor.process_once().unwrap().is_none());
+    assert_eq!(clipboard.read_text().unwrap().as_deref(), Some(ide_url));
+
+    // Copying a fresh URL inside Firefox cleans normally and enables toast Undo action.
+    clipboard
+        .write_text("https://example.org/news?utm_source=firefox&id=9")
+        .unwrap();
+    let cleaned = processor.process_once().unwrap().unwrap();
+    assert!(cleaned.changed);
+    assert_eq!(
+        clipboard.read_text().unwrap().as_deref(),
+        Some("https://example.org/news?id=9")
+    );
+    let notes = notifier.sent.lock().unwrap();
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].include_undo_action);
+}

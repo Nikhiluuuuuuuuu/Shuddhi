@@ -223,13 +223,15 @@ fn is_broken_client_status(status: u16) -> bool {
     matches!(status, 400 | 401 | 403 | 404 | 410 | 422)
 }
 
-fn detect_waf_challenge(lower_html: &str, lower_title: &str) -> bool {
+pub(crate) fn detect_waf_challenge(lower_html: &str, lower_title: &str) -> bool {
     lower_title.contains("just a moment")
         || lower_title.contains("attention required")
         || lower_title.contains("verify you are human")
         || lower_html.contains("__cf_chl_")
         || lower_html.contains("cf-turnstile")
         || lower_html.contains("g-recaptcha")
+        || lower_html.contains("hcaptcha")
+        || lower_html.contains("/_sec/verify")
 }
 
 /// Computes 64-bit Charikar SimHash over boilerplate/script/digit-scrubbed HTML body text tokens.

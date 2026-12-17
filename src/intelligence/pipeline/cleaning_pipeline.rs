@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use url::Url;
 
-use crate::core::config::{ClipboardScope, PrivacyMode, RuntimeConfig};
+use crate::core::config::{CleaningPreset, ClipboardScope, PrivacyMode, RuntimeConfig};
 use crate::core::error::{Result, ShuddhiError};
 use crate::core::model::{
     ClassificationLabel, CleaningOutcome, DecisionSource, ParamAuditRecord, PendingProbeTarget,
@@ -19,12 +19,12 @@ use crate::intelligence::features::{FeatureVector, KeyMorphology, analyze_key_mo
 use crate::intelligence::guardrails::auth_oauth::{
     url_has_auth_context, url_has_transactional_context,
 };
-use crate::intelligence::guardrails::crypto_signed::url_has_signed_context;
+use crate::intelligence::guardrails::crypto_signed::url_has_signed_context_with_url;
 use crate::intelligence::guardrails::{
     GuardrailVerdict, evaluate_functional_guardrails, evaluate_security_guardrails_with_morph,
 };
 use crate::intelligence::path_and_fragment::{sanitize_fragment, sanitize_path_segments};
-use crate::intelligence::priors::{DomainPriorAction, evaluate_domain_prior};
+use crate::intelligence::priors::{DomainPriorAction, RulePack, evaluate_domain_prior};
 use crate::intelligence::unwrapper::redirect_decoder::is_structural_redirect_endpoint;
 use crate::intelligence::unwrapper::unwrap_url;
 use crate::intelligence::verifier::{
@@ -32,19 +32,42 @@ use crate::intelligence::verifier::{
 };
 use crate::storage::{LearnedSource, LearnedVerdict, LearningCache};
 
-/// Thread-safe orchestration facade binding configuration, self-learning memory, and pipeline.
+/// Thread-safe orchestration facade binding configuration, self-learning memory, signed delta rule packs, and pipeline.
 #[derive(Debug, Clone)]
 pub struct CleaningEngine {
     pub config: RuntimeConfig,
     pub cache: Arc<RwLock<LearningCache>>,
+    pub rule_pack: Arc<RwLock<Option<RulePack>>>,
 }
 
 impl CleaningEngine {
     pub fn new(config: RuntimeConfig, cache: LearningCache) -> Result<Self> {
         config.validate()?;
+        let pack_path = config.rule_pack_path();
+        let loaded_pack = if pack_path.is_file() {
+            let expected_pk = config.parsed_pack_pubkey()?;
+            RulePack::load_verified_file(&pack_path, expected_pk.as_ref()).ok()
+        } else {
+            None
+        };
         Ok(Self {
             config,
             cache: Arc::new(RwLock::new(cache)),
+            rule_pack: Arc::new(RwLock::new(loaded_pack)),
+        })
+    }
+
+    /// Constructs an engine with an explicit verified `RulePack` (used in deterministic tests/CLI).
+    pub fn with_rule_pack(
+        config: RuntimeConfig,
+        cache: LearningCache,
+        pack: Option<RulePack>,
+    ) -> Result<Self> {
+        config.validate()?;
+        Ok(Self {
+            config,
+            cache: Arc::new(RwLock::new(cache)),
+            rule_pack: Arc::new(RwLock::new(pack)),
         })
     }
 
@@ -53,13 +76,19 @@ impl CleaningEngine {
         let guard = self.cache.read().map_err(|_| {
             ShuddhiError::ClipboardUnavailable("learning cache lock poisoned".to_owned())
         })?;
-        clean_url_with_cache(&self.config, &guard, raw_url)
+        let pack_guard = self.rule_pack.read().ok();
+        let pack_ref = pack_guard.as_ref().and_then(|g| g.as_ref());
+        clean_url_with_cache_and_pack(&self.config, &guard, pack_ref, raw_url)
     }
 
     /// Scans and cleans standalone or embedded URLs inside arbitrary text.
     pub fn clean_text(&self, text: &str) -> TextCleaningOutcome {
         match self.cache.read() {
-            Ok(guard) => clean_text_with_cache(&self.config, &guard, text),
+            Ok(guard) => {
+                let pack_guard = self.rule_pack.read().ok();
+                let pack_ref = pack_guard.as_ref().and_then(|g| g.as_ref());
+                clean_text_with_cache_and_pack(&self.config, &guard, pack_ref, text)
+            }
             Err(_) => TextCleaningOutcome {
                 original_text: text.to_owned(),
                 cleaned_text: text.to_owned(),
@@ -190,12 +219,45 @@ pub fn clean_url_with_cache(
     cache: &LearningCache,
     raw_url: &str,
 ) -> Result<CleaningOutcome> {
+    clean_url_with_cache_and_pack(config, cache, None, raw_url)
+}
+
+/// Pure local purification pass over a single URL with an optional verified signed `RulePack`.
+///
+/// Time Complexity:  O(D * |U| + P * |V|)
+/// Space Complexity: O(|U| + P)
+pub fn clean_url_with_cache_and_pack(
+    config: &RuntimeConfig,
+    cache: &LearningCache,
+    rule_pack: Option<&RulePack>,
+    raw_url: &str,
+) -> Result<CleaningOutcome> {
     let started = Instant::now();
     let trimmed = raw_url.trim();
     let parsed = parse_http_url_tolerantly(trimmed).map_err(|reason| ShuddhiError::InvalidUrl {
         input: raw_url.to_owned(),
         reason,
     })?;
+
+    // Abort whole-URL modification immediately if the incoming URL itself is cryptographically signed.
+    let pre_pairs: Vec<(String, String)> = parsed
+        .query_pairs()
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect();
+    if url_has_signed_context_with_url(&parsed, &pre_pairs) {
+        let kept_params = build_signed_audit_records(&pre_pairs);
+        let original = raw_url.trim().to_owned();
+        return Ok(CleaningOutcome {
+            cleaned_url: original.clone(),
+            original_url: original,
+            changed: false,
+            removed_params: Vec::new(),
+            kept_params,
+            unwrapped_hops: Vec::new(),
+            pending_probe_candidates: Vec::new(),
+            elapsed_micros: started.elapsed().as_micros() as u64,
+        });
+    }
 
     // Layer 2: Structural redirect wrapper & AMP unwrapping.
     let (mut working, unwrapped_hops) = unwrap_url(parsed, config.max_unwrap_depth);
@@ -214,6 +276,31 @@ pub fn clean_url_with_cache(
             entropy_bits: 0.0,
             source: DecisionSource::Layer2Unwrapper,
             reason: "unwrapped redirect/AMP tracking hop".to_owned(),
+        });
+    }
+
+    // Short-circuit whole-URL cleaning if the unwrapped target itself is cryptographically signed.
+    let post_pairs: Vec<(String, String)> = working
+        .query_pairs()
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect();
+    if url_has_signed_context_with_url(&working, &post_pairs) {
+        kept_params.extend(build_signed_audit_records(&post_pairs));
+        let changed = !unwrapped_hops.is_empty();
+        let cleaned_url = if changed {
+            working.into()
+        } else {
+            raw_url.trim().to_owned()
+        };
+        return Ok(CleaningOutcome {
+            original_url: raw_url.trim().to_owned(),
+            cleaned_url,
+            changed,
+            removed_params,
+            kept_params,
+            unwrapped_hops,
+            pending_probe_candidates: Vec::new(),
+            elapsed_micros: started.elapsed().as_micros() as u64,
         });
     }
 
@@ -280,7 +367,7 @@ pub fn clean_url_with_cache(
                 }
             }
 
-            // Layer 2.5: Strictly parsed-hostname domain priors (immune to `@` userinfo & `//` path spoofing).
+            // Layer 2.5a: Strictly parsed-hostname domain priors (immune to `@` userinfo & `//` path spoofing).
             if let Some(prior) = evaluate_domain_prior(&ctx, key, value) {
                 match prior.action {
                     DomainPriorAction::Protect => {
@@ -312,6 +399,42 @@ pub fn clean_url_with_cache(
                     }
                 }
                 continue;
+            }
+
+            // Layer 2.5b: Verified Ed25519-signed delta rule pack (ClearURLs / Brave / AdGuard).
+            if !ctx.has_userinfo && !ctx.has_path_confusion {
+                if let Some(pack_action) = rule_pack.and_then(|p| p.evaluate(&ctx.host, key)) {
+                    match pack_action {
+                        DomainPriorAction::Protect => {
+                            kept_indices.push(idx);
+                            kept_params.push(ParamAuditRecord {
+                                key: key.clone(),
+                                value_preview: ParamAuditRecord::preview_value(value, 28),
+                                location: UrlLocation::QueryParam,
+                                label: ClassificationLabel::Functional,
+                                confidence: 0.99,
+                                entropy_bits: 0.0,
+                                source: DecisionSource::Layer1Guardrail,
+                                reason: "preserved by signed rule pack exception".to_owned(),
+                            });
+                        }
+                        DomainPriorAction::Strip => {
+                            total_detected_trackers += 1;
+                            record_active_stem_from_morph(&mut ctx.active_tracking_stems, &morph);
+                            removed_params.push(ParamAuditRecord {
+                                key: key.clone(),
+                                value_preview: ParamAuditRecord::preview_value(value, 28),
+                                location: UrlLocation::QueryParam,
+                                label: ClassificationLabel::Tracking,
+                                confidence: 0.98,
+                                entropy_bits: 0.0,
+                                source: DecisionSource::StructuralSanitizer,
+                                reason: "stripped via signed delta rule pack".to_owned(),
+                            });
+                        }
+                    }
+                    continue;
+                }
             }
 
             // Layer 1b: Core universal functional state parameters (pagination, sort, search, timestamps, etc.).
@@ -534,8 +657,13 @@ pub fn clean_url_with_cache(
 
     // Path & fragment sanitization (`/ref=...`, `#utm_*`, optional `#:~:text=...`).
     let mut path_removed = sanitize_path_segments(&mut working);
+    let mut share_ready_changed = false;
+    if config.preset == CleaningPreset::ShareReady {
+        share_ready_changed = canonicalize_share_ready_path(&mut working);
+    }
     let mut frag_removed = sanitize_fragment(&mut working, config.strip_text_fragments);
-    let path_or_frag_changed = !path_removed.is_empty() || !frag_removed.is_empty();
+    let path_or_frag_changed =
+        !path_removed.is_empty() || !frag_removed.is_empty() || share_ready_changed;
     removed_params.append(&mut path_removed);
     removed_params.append(&mut frag_removed);
 
@@ -565,6 +693,16 @@ pub fn clean_url_with_cache(
 pub fn clean_text_with_cache(
     config: &RuntimeConfig,
     cache: &LearningCache,
+    text: &str,
+) -> TextCleaningOutcome {
+    clean_text_with_cache_and_pack(config, cache, None, text)
+}
+
+/// Scans clipboard or arbitrary text and cleans every eligible HTTP/HTTPS URL using an optional `RulePack`.
+pub fn clean_text_with_cache_and_pack(
+    config: &RuntimeConfig,
+    cache: &LearningCache,
+    rule_pack: Option<&RulePack>,
     text: &str,
 ) -> TextCleaningOutcome {
     // Nanosecond fast exit for the vast majority of clipboard events (code, prose, passwords)
@@ -611,7 +749,7 @@ pub fn clean_text_with_cache(
 
     for span in spans {
         let slice = &text[span.start..span.end];
-        if let Ok(outcome) = clean_url_with_cache(config, cache, slice) {
+        if let Ok(outcome) = clean_url_with_cache_and_pack(config, cache, rule_pack, slice) {
             if outcome.changed {
                 urls_cleaned += 1;
                 total_params_removed += outcome.removed_params.len();
@@ -719,12 +857,28 @@ fn build_url_context_with_morphs(
         is_redirect_gateway,
         total_query_params: pairs.len(),
         has_auth_context: url_has_auth_context(url.path(), pairs),
-        has_signed_context: url_has_signed_context(pairs),
+        has_signed_context: url_has_signed_context_with_url(url, pairs),
         known_tracking_siblings,
         shared_prefix_cohort_max,
         active_tracking_stems,
     };
     (ctx, morphs)
+}
+
+fn build_signed_audit_records(pairs: &[(String, String)]) -> Vec<ParamAuditRecord> {
+    pairs
+        .iter()
+        .map(|(k, v)| ParamAuditRecord {
+            key: k.clone(),
+            value_preview: ParamAuditRecord::preview_value(v, 28),
+            location: UrlLocation::QueryParam,
+            label: ClassificationLabel::Functional,
+            confidence: 0.99,
+            entropy_bits: 0.0,
+            source: DecisionSource::Layer1Guardrail,
+            reason: "cryptographic signed URL protected atomically".to_owned(),
+        })
+        .collect()
 }
 
 fn is_key_probe_eligible(key: &str) -> bool {
@@ -932,4 +1086,32 @@ fn build_candidate_without_key(base: &Url, pairs: &[(String, String)], omit_key:
         candidate.query_pairs_mut().clear().extend_pairs(remaining);
     }
     candidate.into()
+}
+
+/// Shortens verbose canonical paths in `ShareReady` mode (e.g., `/Product-Title/dp/ASIN` -> `/dp/ASIN`).
+fn canonicalize_share_ready_path(url: &mut Url) -> bool {
+    if !url.username().is_empty() || url.password().is_some() || url.path().contains("//") {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if !crate::intelligence::priors::domain_priors::host_is_brand_domain(host, "amazon") {
+        return false;
+    }
+    let path = url.path().to_owned();
+    if let Some(dp_pos) = path.find("/dp/") {
+        if dp_pos > 0 {
+            let after_dp = &path[dp_pos + 4..];
+            let asin = after_dp.split('/').next().unwrap_or("");
+            if asin.len() == 10 && asin.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                let short_path = format!("/dp/{asin}");
+                if short_path != path {
+                    url.set_path(&short_path);
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }

@@ -1,0 +1,43 @@
+[package]
+name = "shuddhi-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+url = "2.5"
+
+[dependencies.shuddhi]
+path = ".."
+
+[[bin]]
+name = "url_scanner"
+path = "fuzz_targets/url_scanner.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "redirect_decoder"
+path = "fuzz_targets/redirect_decoder.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_sanitizer"
+path = "fuzz_targets/path_sanitizer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "canonical_parser"
+path = "fuzz_targets/canonical_parser.rs"
+test = false
+doc = false
+bench = false

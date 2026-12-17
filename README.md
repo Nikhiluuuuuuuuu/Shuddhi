@@ -44,27 +44,27 @@ Prebuilt native packages with SHA-256 verification are published on [**GitHub Re
 
 | Operating System | Architecture | Installer / Package | Notes |
 | :--- | :--- | :--- | :--- |
-| **Windows 10 / 11** | `x86_64` (64-bit) | [**`Shuddhi-Setup-0.1.0-windows-x64.exe`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/Shuddhi-Setup-0.1.0-windows-x64.exe) / [Portable ZIP](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi-0.1.0-windows-x64-portable.zip) | Per-user installer (no UAC needed), single Start Menu app, User PATH CLI, autostart & WinRT Action Center toasts |
-| **Windows 11 on ARM** | `ARM64` (`aarch64`) | [**`Shuddhi-Setup-0.1.0-windows-arm64.exe`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/Shuddhi-Setup-0.1.0-windows-arm64.exe) / [Portable ZIP](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi-0.1.0-windows-arm64-portable.zip) | Native ARM64 Windows executable, installer, tray & WinRT notifications |
-| **macOS 12+** | Universal (`Apple Silicon M1–M4 + Intel x64`) | [**`Shuddhi-Setup-0.1.0-macos-universal.pkg`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/Shuddhi-Setup-0.1.0-macos-universal.pkg) / [`.tar.gz`](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi-0.1.0-macos-universal.tar.gz) | Universal Mach-O binary (`Shuddhi.app`, `LSUIElement` menu-bar tray with no Dock icon, `LaunchAgent`, `shuddhi` CLI) |
-| **Debian / Ubuntu / Mint / Pop!_OS** | `amd64` (`x86_64`) | [**`shuddhi_0.1.0_linux_amd64.deb`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi_0.1.0_linux_amd64.deb) | Installs `/usr/bin/shuddhi`, `systemd --user` service, XDG autostart, and D-Bus desktop notifications |
-| **Debian / Ubuntu / Raspberry Pi** | `arm64` (`aarch64`) | [**`shuddhi_0.1.0_linux_arm64.deb`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi_0.1.0_linux_arm64.deb) | Native ARM64 `.deb` (compatible with both Ubuntu 24.04+ `libgtk-3-0t64` and older `libgtk-3-0`) |
-| **Fedora / RHEL / openSUSE** | `x86_64` / `aarch64` | [**`shuddhi-0.1.0-1.x86_64.rpm`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi-0.1.0-1.x86_64.rpm) / [**`aarch64.rpm`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi-0.1.0-1.aarch64.rpm) | Native RPM package with desktop entry and systemd user service |
-| **Arch / NixOS / Generic Linux / Headless** | `x86_64` / `arm64` | [**`shuddhi-0.1.0-linux-x64.tar.gz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi-0.1.0-linux-x64.tar.gz) / [**`arm64.tar.gz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.1.0/shuddhi-0.1.0-linux-arm64.tar.gz) | Extract & run `./install.sh` — works on Sway, Hyprland, i3, XFCE, GNOME, KDE, or terminal-only servers |
+| **Windows 10 / 11** | `x86_64` (64-bit) | [**`Shuddhi-Setup-0.2.0-windows-x64.exe`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/Shuddhi-Setup-0.2.0-windows-x64.exe) / [Portable ZIP](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-windows-x64-portable.zip) | Per-user installer (no UAC needed), Start Menu app, User PATH CLI, autostart, global `Ctrl+Shift+Z` Undo & interactive WinRT toast Undo |
+| **Windows 11 on ARM** | `ARM64` (`aarch64`) | [**`Shuddhi-Setup-0.2.0-windows-arm64.exe`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/Shuddhi-Setup-0.2.0-windows-arm64.exe) / [Portable ZIP](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-windows-arm64-portable.zip) | Native ARM64 Windows executable, installer, tray & interactive WinRT notifications |
+| **macOS 12+** | Universal (`Apple Silicon M1–M4 + Intel x64`) | [**`Shuddhi-Setup-0.2.0-macos-universal.pkg`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/Shuddhi-Setup-0.2.0-macos-universal.pkg) / [`.tar.gz`](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-macos-universal.tar.gz) | Universal Mach-O binary (`Shuddhi.app`, `LSUIElement` monochrome template menu-bar tray, `LaunchAgent`, `shuddhi` CLI) |
+| **Debian / Ubuntu / Mint / Pop!_OS** | `amd64` (`x86_64`) | [**`shuddhi_0.2.0_linux_amd64.deb`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi_0.2.0_linux_amd64.deb) | Installs `/usr/bin/shuddhi`, `systemd --user` service, native Wayland (`ext-data-control-v1`/`zwlr`), XDG autostart & transient D-Bus Undo toasts |
+| **Debian / Ubuntu / Raspberry Pi** | `arm64` (`aarch64`) | [**`shuddhi_0.2.0_linux_arm64.deb`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi_0.2.0_linux_arm64.deb) | Native ARM64 `.deb` (compatible with both Ubuntu 24.04+ `libgtk-3-0t64` and older `libgtk-3-0`) |
+| **Fedora / RHEL / openSUSE** | `x86_64` / `aarch64` | [**`shuddhi-0.2.0-1.x86_64.rpm`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-1.x86_64.rpm) / [**`aarch64.rpm`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-1.aarch64.rpm) | Native RPM package with desktop entry and systemd user service |
+| **Arch / NixOS / Generic Linux / Headless** | `x86_64` / `arm64` | [**`shuddhi-0.2.0-linux-x64.tar.gz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-linux-x64.tar.gz) / [**`arm64.tar.gz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-linux-arm64.tar.gz) | Extract & run `./install.sh` — works on Sway, Hyprland, i3, XFCE, GNOME, KDE, or terminal-only servers |
 
 ### Quick Install Commands
 
 ```bash
 # Linux (Debian / Ubuntu)
-sudo apt install ./shuddhi_0.1.0_linux_amd64.deb
+sudo apt install ./shuddhi_0.2.0_linux_amd64.deb
 shuddhi install
 
 # Linux (Fedora / RHEL)
-sudo dnf install ./shuddhi-0.1.0-1.x86_64.rpm
+sudo dnf install ./shuddhi-0.2.0-1.x86_64.rpm
 shuddhi install
 
 # Linux Portable (Any Distro)
-tar -xzf shuddhi-0.1.0-linux-x64.tar.gz && cd shuddhi-0.1.0-linux-x64 && ./install.sh
+tar -xzf shuddhi-0.2.0-linux-x64.tar.gz && cd shuddhi-0.2.0-linux-x64 && ./install.sh
 
 # Build Directly from Source (Requires Rust 1.85+)
 cargo install --git https://github.com/Nikhiluuuuuuuuu/shuddhi --locked
@@ -87,25 +87,30 @@ Deep technical dive: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/INTEL
 ## CLI Usage
 
 ```bash
-# Clean a URL or paragraph directly in the terminal
+# Clean a URL, text snippet, or stdin pipeline directly in the terminal
 shuddhi clean "https://www.udemy.com/course/rust-systems/?couponCode=FREE2026&utm_source=ad&fbclid=IwAR0abc"
 # -> https://www.udemy.com/course/rust-systems/?couponCode=FREE2026
+echo "https://youtu.be/dQw4w9WgXcQ?si=8aF2k9LmP3qRsT&t=42" | shuddhi clean -
 
 # Explain per-parameter decisions (Layer 1..5 scores, Shannon entropy, guardrail reasons)
 shuddhi explain "https://youtu.be/dQw4w9WgXcQ?si=8aF2k9LmP3qRsT&t=42"
 
-# Manage the hidden background tray daemon
+# Manage the hidden background tray daemon & diagnostics
 shuddhi install             # Register OS login autostart & launch system tray
 shuddhi start               # Start tray daemon without shell window
 shuddhi status              # Inspect running PID, privacy mode, learned keys & undo count
+shuddhi doctor              # Verify clipboard access, Wayland protocol, lock, storage & rule pack
 shuddhi undo                # Restore last cleaned clipboard URL and teach per-host exception
 shuddhi stop                # Stop background daemon
 shuddhi uninstall           # Stop daemon and unregister autostart
 
-# Privacy controls
+# Privacy controls, presets, signed rule packs & shell completions
+shuddhi config --preset balanced    # Conservative | Balanced | Strict | ShareReady
 shuddhi config --privacy offline    # StrictOffline: 100% local, zero network probes ever
 shuddhi config --privacy hybrid     # BalancedHybrid (default): local + zero-UID Clean-Probe
 shuddhi memory list                 # Inspect locally learned domain/parameter verdicts
+shuddhi pack verify rules.shuddhi   # Verify an Ed25519 signed ClearURLs/Brave/AdGuard rule pack
+shuddhi completions pwsh            # Emit Bash / Zsh / Fish / PowerShell completions
 ```
 
 ---

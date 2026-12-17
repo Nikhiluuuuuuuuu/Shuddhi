@@ -1,3 +1,5 @@
 pub mod runtime_config;
 
-pub use runtime_config::{ClipboardScope, NotificationPolicy, PrivacyMode, RuntimeConfig};
+pub use runtime_config::{
+    CleaningPreset, ClipboardScope, NotificationPolicy, PrivacyMode, RuntimeConfig,
+};

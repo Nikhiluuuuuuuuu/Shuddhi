@@ -1,13 +1,15 @@
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
+use winrt_toast_reborn::content::action::ActivationType;
 use winrt_toast_reborn::content::text::TextPlacement;
-use winrt_toast_reborn::{Text, Toast, ToastDuration, ToastManager};
+use winrt_toast_reborn::{Action, Text, Toast, ToastDuration, ToastManager};
 
 use crate::core::error::{Result, ShuddhiError};
-use crate::platform::notifications::NotificationPayload;
 use crate::platform::notifications::icon_asset::ensure_brand_icon_file;
+use crate::platform::notifications::{NotificationPayload, UndoCallback};
 
 pub const WINDOWS_AUMID: &str = "Shuddhi.App";
 const LEGACY_WINDOWS_AUMID: &str = "Shuddhi.UrlPurifier";
@@ -47,15 +49,20 @@ pub fn remove_aumid_registration() {
 }
 
 /// Displays a native Windows 10/11 Action Center toast notification.
-pub fn send_toast(payload: &NotificationPayload) -> Result<()> {
-    if ensure_aumid_registered() && show_with_aumid(WINDOWS_AUMID, payload).is_ok() {
+pub fn send_toast(payload: &NotificationPayload, on_undo: Option<UndoCallback>) -> Result<()> {
+    if ensure_aumid_registered() && show_with_aumid(WINDOWS_AUMID, payload, on_undo.clone()).is_ok()
+    {
         return Ok(());
     }
-    show_with_aumid(ToastManager::POWERSHELL_AUM_ID, payload)
+    show_with_aumid(ToastManager::POWERSHELL_AUM_ID, payload, on_undo)
 }
 
-fn show_with_aumid(aumid: &str, payload: &NotificationPayload) -> Result<()> {
-    let manager = ToastManager::new(aumid);
+fn show_with_aumid(
+    aumid: &str,
+    payload: &NotificationPayload,
+    on_undo: Option<UndoCallback>,
+) -> Result<()> {
+    let mut manager = ToastManager::new(aumid);
     let mut toast = Toast::new();
     let attribution = payload
         .attribution
@@ -66,6 +73,25 @@ fn show_with_aumid(aumid: &str, payload: &NotificationPayload) -> Result<()> {
         .text1(&payload.title)
         .text2(Text::new(&payload.body))
         .text3(Text::new(attribution).with_placement(TextPlacement::Attribution));
+
+    if payload.include_undo_action && on_undo.is_some() {
+        toast.action(
+            Action::new("Undo", "undo", "").with_activation_type(ActivationType::Foreground),
+        );
+    }
+
+    if let Some(undo_cb) = on_undo.filter(|_| payload.include_undo_action) {
+        let handled = Arc::new(AtomicBool::new(false));
+        manager = manager.on_activated(None, move |activated| {
+            let is_undo = activated
+                .as_ref()
+                .map(|act| act.arg == "undo")
+                .unwrap_or(false);
+            if is_undo && !handled.swap(true, Ordering::SeqCst) {
+                undo_cb();
+            }
+        });
+    }
 
     manager
         .show(&toast)

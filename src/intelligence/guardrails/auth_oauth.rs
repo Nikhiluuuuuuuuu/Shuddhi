@@ -26,6 +26,12 @@ const AUTH_CORE_KEYS: &[&str] = &[
     "otp",
     "verify_token",
     "magic_token",
+    "confirm_token",
+    "activation_token",
+    "unsubscribe_token",
+    "action_token",
+    "invitation_token",
+    "verification_token",
     "pwd",
     "passcode",
 ];
@@ -37,6 +43,10 @@ const AUTH_PATH_MARKERS: &[&str] = &[
     "/auth",
     "/login",
     "/signin",
+    "/logout",
+    "/signout",
+    "/sign-out",
+    "/log-out",
     "/magic-login",
     "/sso",
     "/saml",
@@ -44,6 +54,10 @@ const AUTH_PATH_MARKERS: &[&str] = &[
     "/token",
     "/verify",
     "/confirm",
+    "/confirm-email",
+    "/activate",
+    "/deactivate",
+    "/accept-invite",
     "/reset-password",
 ];
 
@@ -66,6 +80,7 @@ const TRANSACTIONAL_PATH_MARKERS: &[&str] = &[
     "/billing",
     "/invite",
     "/subscription",
+    "/delete-account",
 ];
 
 /// Returns true when the URL path represents an email opt-out or preference-center endpoint.
@@ -95,11 +110,67 @@ pub fn url_has_transactional_context(path: &str) -> bool {
     })
 }
 
+/// Returns `true` when query parameters carry a state-changing GET verb or single-use action token
+/// (e.g. `?action=unsubscribe`, `?cmd=activate`, `?confirm_token=...`) that must neither be stripped
+/// nor auto-probed in the background.
+///
+/// Time Complexity:  O(P) where P = query parameter count
+/// Space Complexity: O(1) stack scratch
+pub fn url_has_action_verb_query(pairs: &[(String, String)]) -> bool {
+    for (raw_key, raw_val) in pairs {
+        let matched = with_lower_ascii(raw_key, |k| {
+            if matches!(
+                k,
+                "confirm_token"
+                    | "activation_token"
+                    | "unsubscribe_token"
+                    | "action_token"
+                    | "invitation_token"
+                    | "verification_token"
+                    | "verify_token"
+                    | "magic_token"
+                    | "reset_token"
+            ) {
+                return true;
+            }
+            if matches!(k, "action" | "do" | "op" | "cmd" | "task") {
+                return with_lower_ascii(raw_val, |v| {
+                    matches!(
+                        v,
+                        "verify"
+                            | "confirm"
+                            | "unsubscribe"
+                            | "optout"
+                            | "opt-out"
+                            | "activate"
+                            | "deactivate"
+                            | "logout"
+                            | "signout"
+                            | "cancel"
+                            | "delete"
+                            | "accept"
+                            | "decline"
+                    )
+                });
+            }
+            false
+        });
+        if matched {
+            return true;
+        }
+    }
+    false
+}
+
 /// Determines whether the URL is an authentication, OAuth, OIDC, or SAML handshake.
 ///
 /// Time Complexity:  O(P + |path|) where P = parameter count
 /// Space Complexity: O(1) stack scratch
 pub fn url_has_auth_context(path: &str, pairs: &[(String, String)]) -> bool {
+    if url_has_action_verb_query(pairs) {
+        return true;
+    }
+
     let path_is_auth = with_lower_ascii(path, |lower_path| {
         AUTH_PATH_MARKERS.iter().any(|m| lower_path.contains(m))
     });
@@ -158,6 +229,12 @@ pub fn check_auth_param(ctx: &UrlContext, key: &str) -> Option<&'static str> {
                 | "download_token"
                 | "magic_token"
                 | "verify_token"
+                | "confirm_token"
+                | "activation_token"
+                | "unsubscribe_token"
+                | "action_token"
+                | "invitation_token"
+                | "verification_token"
                 | "reset_token"
                 | "invite_token"
                 | "share_token"
@@ -178,8 +255,11 @@ pub fn check_auth_param(ctx: &UrlContext, key: &str) -> Option<&'static str> {
             return Some("post-authentication or workflow continuation path");
         }
 
-        if ctx.has_auth_context && (AUTH_CORE_KEYS.contains(&k) || k == "error") {
-            return Some("active OAuth/SSO handshake parameter");
+        if ctx.has_auth_context
+            && (AUTH_CORE_KEYS.contains(&k)
+                || matches!(k, "error" | "action" | "do" | "op" | "cmd" | "task"))
+        {
+            return Some("active OAuth/SSO or workflow handshake parameter");
         }
         None
     })

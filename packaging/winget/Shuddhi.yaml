@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.9.0.schema.json
+PackageIdentifier: Shuddhi.Shuddhi
+PackageVersion: 0.2.0
+PackageLocale: en-US
+Publisher: Shuddhi Contributors
+PackageName: Shuddhi
+PackageUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi
+License: MIT
+ShortDescription: Zero-config cross-platform clipboard URL purifier and privacy utility
+Tags:
+  - privacy
+  - clipboard
+  - url-cleaner
+  - security
+Installers:
+  - Architecture: x64
+    InstallerType: nullsoft
+    InstallerUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/Shuddhi-Setup-0.2.0-windows-x64.exe
+    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+    Scope: user
+  - Architecture: arm64
+    InstallerType: nullsoft
+    InstallerUrl: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/Shuddhi-Setup-0.2.0-windows-arm64.exe
+    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+    Scope: user
+ManifestType: singleton
+ManifestVersion: 1.9.0

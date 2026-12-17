@@ -1,5 +1,5 @@
 use std::io::{BufRead, BufReader, Write};
-use std::net::TcpListener;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
@@ -9,8 +9,8 @@ use url::Url;
 use shuddhi::core::config::RuntimeConfig;
 use shuddhi::core::model::PendingProbeTarget;
 use shuddhi::intelligence::verifier::{
-    ProbeVerdict, resolve_shortlink_cleanly, validate_public_probe_url, verify_batch_and_isolate,
-    verify_stripped_candidate,
+    ProbeVerdict, resolve_shortlink_cleanly, validate_public_probe_url, validate_resolved_ip,
+    verify_batch_and_isolate, verify_stripped_candidate,
 };
 
 fn spawn_local_http_server(
@@ -177,6 +177,10 @@ fn ssrf_and_privacy_gate_blocks_private_intranet_and_signed_targets() {
         "https://wiki.internal/page",
         "https://user:pass@example.com/private",
         "https://bucket.s3.amazonaws.com/doc?X-Amz-Signature=deadbeef",
+        "https://account.example.org/logout?next=%2F",
+        "https://account.example.org/activate?code=abc123",
+        "https://mail.example.org/preferences?action=unsubscribe&token=xyz",
+        "https://res.cloudinary.com/demo/image/upload/s--AbCdEf12_x--/sample.jpg",
     ] {
         let u = Url::parse(blocked).unwrap();
         assert!(
@@ -184,6 +188,33 @@ fn ssrf_and_privacy_gate_blocks_private_intranet_and_signed_targets() {
             "Expected SSRF/privacy gate to block '{blocked}'"
         );
     }
+
+    for blocked_ip in [
+        IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)),
+        IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254)),
+        IpAddr::V4(Ipv4Addr::new(100, 64, 0, 1)),
+        IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1)),
+        IpAddr::V6(Ipv4Addr::new(127, 0, 0, 1).to_ipv6_mapped()),
+        IpAddr::V6(Ipv4Addr::new(169, 254, 169, 254).to_ipv6_mapped()),
+        IpAddr::V6(Ipv6Addr::new(0xfc00, 0, 0, 0, 0, 0, 0, 1)),
+        IpAddr::V6(Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1)),
+    ] {
+        assert!(
+            validate_resolved_ip(blocked_ip, false).is_err(),
+            "Expected resolved IP gate to block '{blocked_ip}'"
+        );
+    }
+
+    assert!(validate_resolved_ip(IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34)), false).is_ok());
+    assert!(
+        validate_resolved_ip(
+            IpAddr::V6(Ipv6Addr::new(
+                0x2606, 0x2800, 0x0220, 0x0001, 0, 0, 0, 0x0248
+            )),
+            false
+        )
+        .is_ok()
+    );
 }
 
 #[test]

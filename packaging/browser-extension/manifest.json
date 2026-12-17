@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Shuddhi Link Companion",
+  "version": "0.2.0",
+  "description": "Purifies tracking parameters and redirect wrappers before opening or copying links via the local Shuddhi native host.",
+  "permissions": [
+    "nativeMessaging",
+    "contextMenus",
+    "tabs"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "companion@shuddhi.dev",
+      "strict_min_version": "115.0"
+    }
+  }
+}

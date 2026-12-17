@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::io::Read;
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 use std::thread;
 use std::time::Duration;
 
@@ -12,12 +12,14 @@ use crate::core::config::RuntimeConfig;
 use crate::core::error::{Result, ShuddhiError};
 use crate::core::model::PendingProbeTarget;
 use crate::intelligence::guardrails::auth_oauth::{
-    url_has_auth_context, url_has_transactional_context,
+    url_has_action_verb_query, url_has_auth_context, url_has_transactional_context,
 };
-use crate::intelligence::guardrails::crypto_signed::url_has_signed_context;
+use crate::intelligence::guardrails::crypto_signed::url_has_signed_context_with_url;
 
 use super::canonical_parser::parse_http_link_canonical;
-use super::equivalence::{PageSignature, compare_clean_vs_noise, extract_page_signature};
+use super::equivalence::{
+    PageSignature, compare_clean_vs_noise, detect_waf_challenge, extract_page_signature,
+};
 use super::redirect_oracle::extract_html_soft_redirect;
 
 /// Result of Clean-Probe canonical differential verification.
@@ -148,12 +150,62 @@ pub fn validate_public_probe_url(url: &Url, allow_local_http: bool) -> Result<()
         .query_pairs()
         .map(|(k, v)| (k.into_owned(), v.into_owned()))
         .collect();
-    if url_has_signed_context(&pairs) || url_has_auth_context(url.path(), &pairs) {
+    if url_has_signed_context_with_url(url, &pairs)
+        || url_has_auth_context(url.path(), &pairs)
+        || url_has_action_verb_query(&pairs)
+    {
         return Err(ShuddhiError::ProbeRejected {
-            reason: "signed or authenticated URLs are never probed".to_owned(),
+            reason: "signed, authenticated, or state-changing URLs are never probed".to_owned(),
         });
     }
 
+    Ok(())
+}
+
+/// Validates a resolved IP address against private, loopback, link-local, CGNAT, and mapped-IPv4 ranges.
+///
+/// Time Complexity:  O(1)
+/// Space Complexity: O(1)
+pub fn validate_resolved_ip(ip: IpAddr, allow_local_http: bool) -> Result<()> {
+    if allow_local_http {
+        return Ok(());
+    }
+    let blocked = match ip {
+        IpAddr::V4(v4) => is_non_public_ipv4(v4),
+        IpAddr::V6(v6) => is_non_public_ipv6(v6),
+    };
+    if blocked {
+        return Err(ShuddhiError::ProbeRejected {
+            reason: format!("DNS resolved to non-public IP address '{ip}'"),
+        });
+    }
+    Ok(())
+}
+
+/// Performs DNS resolution prior to outbound connection to prevent DNS-rebinding SSRF against
+/// loopback, RFC 1918, link-local metadata (`169.254.169.254`), or ULA targets.
+fn verify_public_dns_resolution(url: &Url, allow_local_http: bool) -> Result<()> {
+    if allow_local_http {
+        return Ok(());
+    }
+    let Some(Host::Domain(domain)) = url.host() else {
+        return Ok(());
+    };
+    let port = url.port_or_known_default().unwrap_or(443);
+    let addrs = (domain, port)
+        .to_socket_addrs()
+        .map_err(|e| ShuddhiError::ProbeNetwork(format!("DNS resolution failed: {e}")))?;
+
+    let mut saw_any = false;
+    for sock_addr in addrs {
+        saw_any = true;
+        validate_resolved_ip(sock_addr.ip(), false)?;
+    }
+    if !saw_any {
+        return Err(ShuddhiError::ProbeRejected {
+            reason: format!("DNS returned zero addresses for '{domain}'"),
+        });
+    }
     Ok(())
 }
 
@@ -370,6 +422,7 @@ fn fetch_probe_observation(
     allow_local_http: bool,
 ) -> Result<ProbeObservation> {
     validate_public_probe_url(probe_url, allow_local_http)?;
+    verify_public_dns_resolution(probe_url, allow_local_http)?;
 
     let response = agent
         .get(probe_url.as_str())
@@ -546,6 +599,7 @@ where
 
     for _ in 0..config.max_unwrap_depth {
         validate_public_probe_url(&current, allow_local_http)?;
+        verify_public_dns_resolution(&current, allow_local_http)?;
         let response = agent
             .head(current.as_str())
             .header(
@@ -585,6 +639,11 @@ where
                 .and_then(|v| v.to_str().ok())
                 .and_then(|loc| current.join(loc.trim()).ok())
         } else if (200..300).contains(&status) {
+            let waf_mitigated = response.headers().get("cf-mitigated").is_some()
+                || response.headers().get("x-amzn-waf-action").is_some();
+            if waf_mitigated {
+                break;
+            }
             let content_type_is_html = response
                 .headers()
                 .get("Content-Type")
@@ -595,6 +654,10 @@ where
                 let mut bytes = Vec::with_capacity(4096);
                 let _ = reader.read_to_end(&mut bytes);
                 let head = String::from_utf8_lossy(&bytes);
+                let lower_head = head.to_ascii_lowercase();
+                if detect_waf_challenge(&lower_head, &lower_head) {
+                    break;
+                }
                 extract_html_soft_redirect(&head, &current)
             } else {
                 None
@@ -657,20 +720,34 @@ fn canonical_matches_site(probed: &Url, canonical: &Url) -> bool {
 }
 
 fn is_non_public_ipv4(ip: Ipv4Addr) -> bool {
+    let octets = ip.octets();
     ip.is_private()
         || ip.is_loopback()
         || ip.is_link_local()
         || ip.is_broadcast()
         || ip.is_unspecified()
         || ip.is_multicast()
-        || ip.octets()[0] == 0
-        || (ip.octets()[0] == 100 && (64..=127).contains(&ip.octets()[1]))
+        || ip.is_documentation()
+        || octets[0] == 0
+        || (octets[0] == 100 && (64..=127).contains(&octets[1]))
+        || (octets[0] == 192 && octets[1] == 0 && octets[2] == 0)
+        || (octets[0] == 198 && (18..=19).contains(&octets[1]))
+        || octets[0] >= 240
 }
 
 fn is_non_public_ipv6(ip: Ipv6Addr) -> bool {
+    if let Some(v4) = ip.to_ipv4_mapped() {
+        return is_non_public_ipv4(v4);
+    }
     if ip.is_loopback() || ip.is_unspecified() || ip.is_multicast() {
         return true;
     }
-    let seg0 = ip.segments()[0];
-    (seg0 & 0xfe00) == 0xfc00 || (seg0 & 0xffc0) == 0xfe80
+    let segs = ip.segments();
+    let seg0 = segs[0];
+    // Unique local (fc00::/7), link-local (fe80::/10), site-local (fec0::/10), discard (100::/64), doc (2001:db8::/32).
+    (seg0 & 0xfe00) == 0xfc00
+        || (seg0 & 0xffc0) == 0xfe80
+        || (seg0 & 0xffc0) == 0xfec0
+        || (seg0 == 0x0100 && segs[1] == 0 && segs[2] == 0 && segs[3] == 0)
+        || (seg0 == 0x2001 && segs[1] == 0x0db8)
 }

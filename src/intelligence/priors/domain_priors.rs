@@ -1,5 +1,5 @@
 use crate::core::model::candidate::UrlContext;
-use crate::core::text::with_lower_ascii;
+use crate::core::text::{split_etld_plus_one, with_lower_ascii};
 
 /// Action dictated by a strictly parsed-hostname domain prior.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -938,133 +938,14 @@ pub fn host_is_or_subdomain(host: &str, domain: &str) -> bool {
         && h[h.len() - domain.len()..].eq_ignore_ascii_case(domain)
 }
 
-/// Matches registered multi-ccTLD brand apexes such as `amazon.co.uk` or `www.google.co.in`
-/// while rejecting spoofed host chains like `amazon.com.evil.example`.
+/// Matches registered multi-ccTLD brand apexes via PSL `eTLD+1` such as `amazon.co.uk`
+/// or `www.google.co.in` while rejecting spoofed host chains like `amazon.com.evil.example`.
 ///
 /// Time Complexity:  O(|host|)
-/// Space Complexity: O(1)
+/// Space Complexity: O(|host|)
 pub fn host_is_brand_domain(host: &str, brand: &str) -> bool {
-    let h = host.trim_end_matches('.');
-    let mut rev = h.rsplit('.');
-    let last = match rev.next() {
-        Some(v) if !v.is_empty() => v,
-        Some(_) | None => return false,
+    let Some(parts) = split_etld_plus_one(host) else {
+        return false;
     };
-    let second = match rev.next() {
-        Some(v) if !v.is_empty() => v,
-        Some(_) | None => return false,
-    };
-
-    if second.eq_ignore_ascii_case(brand) && is_recognized_single_tld(last) {
-        return true;
-    }
-
-    if let Some(third) = rev.next() {
-        if third.eq_ignore_ascii_case(brand) && is_recognized_two_label_suffix(second, last) {
-            return true;
-        }
-    }
-
-    false
-}
-
-fn is_recognized_single_tld(tld: &str) -> bool {
-    with_lower_ascii(tld, |lower| {
-        matches!(
-            lower,
-            "com"
-                | "net"
-                | "org"
-                | "in"
-                | "de"
-                | "fr"
-                | "es"
-                | "it"
-                | "nl"
-                | "se"
-                | "pl"
-                | "ca"
-                | "sg"
-                | "ae"
-                | "sa"
-                | "eg"
-                | "jp"
-                | "uk"
-                | "au"
-                | "br"
-                | "mx"
-                | "tr"
-                | "ch"
-                | "at"
-                | "be"
-                | "dk"
-                | "no"
-                | "fi"
-                | "ie"
-                | "pt"
-                | "kr"
-                | "tw"
-                | "hk"
-                | "nz"
-                | "id"
-                | "my"
-                | "ph"
-                | "th"
-                | "vn"
-                | "cz"
-                | "gr"
-                | "hu"
-                | "ro"
-                | "ru"
-                | "cn"
-                | "cl"
-                | "pe"
-                | "si"
-                | "sk"
-                | "bg"
-                | "hr"
-                | "lt"
-                | "lv"
-                | "ee"
-                | "lu"
-        )
-    })
-}
-
-fn is_recognized_two_label_suffix(second: &str, last: &str) -> bool {
-    with_lower_ascii(second, |s| {
-        with_lower_ascii(last, |l| {
-            matches!(
-                (s, l),
-                ("co", "uk")
-                    | ("co", "jp")
-                    | ("co", "in")
-                    | ("co", "kr")
-                    | ("co", "nz")
-                    | ("co", "za")
-                    | ("co", "id")
-                    | ("co", "th")
-                    | ("co", "il")
-                    | ("co", "cr")
-                    | ("co", "ve")
-                    | ("com", "au")
-                    | ("com", "br")
-                    | ("com", "mx")
-                    | ("com", "tr")
-                    | ("com", "ar")
-                    | ("com", "sg")
-                    | ("com", "tw")
-                    | ("com", "hk")
-                    | ("com", "sa")
-                    | ("com", "eg")
-                    | ("com", "co")
-                    | ("com", "pl")
-                    | ("com", "my")
-                    | ("com", "ph")
-                    | ("com", "vn")
-                    | ("com", "pe")
-                    | ("com", "ng")
-            )
-        })
-    })
+    parts.registrable_label.eq_ignore_ascii_case(brand)
 }

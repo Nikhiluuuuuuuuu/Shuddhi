@@ -25,7 +25,7 @@ fn main() -> ExitCode {
 fn attach_parent_console_if_needed() {
     let has_cli_arg = std::env::args_os()
         .nth(1)
-        .map(|arg| arg != "daemon")
+        .map(|arg| arg != "daemon" && arg != "native-host")
         .unwrap_or(false);
     if !has_cli_arg {
         return;

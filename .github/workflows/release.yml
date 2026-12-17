@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. 0.3.0)"
+        description: "Release version (e.g. 0.5.0)"
         required: false
-        default: "0.4.1"
+        default: "0.5.0"
 
 permissions:
   contents: write
@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ github.event.inputs.version || github.ref_name }}"
-          if (-not $v -or $v -eq "main") { $v = "0.4.1" }
+          if (-not $v -or $v -eq "main") { $v = "0.5.0" }
           $v = $v.TrimStart('v')
           "version=$v" >> $env:GITHUB_OUTPUT
       - name: Run Windows workspace test suite
@@ -100,7 +100,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.5.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Run macOS workspace test suite
         run: cargo test --workspace --lib --tests --locked
@@ -161,7 +161,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.5.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Install Linux desktop & packaging dependencies
         run: |
@@ -212,7 +212,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.5.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Accept Android SDK licenses
         run: |
@@ -250,7 +250,7 @@ jobs:
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.5.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -267,9 +267,14 @@ jobs:
 
   build-ecosystem:
     name: Browser Extension, Python, npm WASM & Launchers
+    needs: [build-windows, build-macos, build-linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: prebuilt-ffi
+          merge-multiple: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -279,40 +284,68 @@ jobs:
           python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Resolve version
         id: ver
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"
           V="${V#v}"
-          [ -z "$V" ] || [ "$V" = "main" ] && V="0.4.1"
+          [ -z "$V" ] || [ "$V" = "main" ] && V="0.5.0"
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Install Linux CLI headers & build shuddhi + shuddhi-wasm
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev pkg-config libssl-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev zip
+          sudo apt-get install -y libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev pkg-config libssl-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev zip unzip
           cargo build --release --locked --bin shuddhi
           cargo build --release --locked -p shuddhi-wasm --target wasm32-unknown-unknown
       - name: Install exact matching wasm-bindgen-cli
         run: |
           WB_VER="$(python3 -c 'import tomllib; pkgs=tomllib.load(open("Cargo.lock","rb"))["package"]; print(next(p["version"] for p in pkgs if p["name"]=="wasm-bindgen"))')"
           cargo install --locked wasm-bindgen-cli --version "$WB_VER" || cargo install wasm-bindgen-cli --version "$WB_VER"
-      - name: Package Browser Extension (WASM + DNR + Content Shield), npm WASM, Python SDK & Launchers
+      - name: Package Browser Extension (Chrome + Firefox MV3), npm WASM, Platform Python Wheels & Launchers
         run: |
           V="${{ steps.ver.outputs.version }}"
           mkdir -p dist
           ./target/release/shuddhi pack export-dnr --out packaging/browser-extension/rules_dnr.json
+          cp packaging/browser-extension/rules_dnr.json dist/rules_dnr.json
           wasm-bindgen --target web --no-typescript --out-dir packaging/browser-extension/wasm target/wasm32-unknown-unknown/release/shuddhi_wasm.wasm
-          (cd packaging/browser-extension && zip -r "../../dist/Shuddhi-${V}-browser-extension.zip" manifest.json background.js content_script.js popup.html popup.css popup.js rules_dnr.json dev.shuddhi.native.json README.md icons wasm)
+          node packaging/browser-extension/build_targets.mjs --out dist/ext-targets
+          (cd dist/ext-targets/chrome && zip -r "../../Shuddhi-${V}-chrome-extension.zip" .)
+          (cd dist/ext-targets/firefox && zip -r "../../Shuddhi-${V}-firefox-extension.zip" .)
+          (cd dist/ext-targets/chrome && zip -r "../../Shuddhi-${V}-browser-extension.zip" .)
 
-          wasm-bindgen --target bundler --out-dir packages/npm/wasm target/wasm32-unknown-unknown/release/shuddhi_wasm.wasm
-          (cd packages/npm && npm pack --pack-destination ../../dist)
+          wasm-bindgen --target web --out-dir packages/npm/wasm target/wasm32-unknown-unknown/release/shuddhi_wasm.wasm
+          (cd packages/npm && npm test && npm pack --pack-destination ../../dist)
           for f in dist/shuddhi-wasm-*.tgz; do
             mv "$f" "dist/shuddhi-wasm-${V}-npm.tgz"
           done
 
-          python3 -m pip install --quiet build
-          python3 -m build --outdir dist packages/python
+          python3 -m pip install --quiet setuptools wheel build
+          python3 -m build --sdist --outdir dist packages/python
+          for arch in x64 arm64; do
+            WIN_ZIP="prebuilt-ffi/shuddhi_ffi-${V}-windows-${arch}.zip"
+            if [ -f "$WIN_ZIP" ]; then
+              mkdir -p "/tmp/ffi-win-${arch}"
+              unzip -o "$WIN_ZIP" -d "/tmp/ffi-win-${arch}"
+              PLAT=$([ "$arch" = "arm64" ] && echo "win_arm64" || echo "win_amd64")
+              python3 packages/python/build_wheel.py --lib "/tmp/ffi-win-${arch}/shuddhi_ffi.dll" --plat-name "$PLAT" --outdir dist
+            fi
+          done
+          if [ -f "prebuilt-ffi/shuddhi_ffi-${V}-macos-universal.tar.gz" ]; then
+            mkdir -p /tmp/ffi-mac
+            tar -xzf "prebuilt-ffi/shuddhi_ffi-${V}-macos-universal.tar.gz" -C /tmp/ffi-mac
+            python3 packages/python/build_wheel.py --lib "/tmp/ffi-mac/shuddhi_ffi-${V}-macos-universal/libshuddhi_ffi.dylib" --plat-name "macosx_11_0_universal2" --outdir dist
+          fi
+          for pair in "x64:manylinux_2_17_x86_64" "arm64:manylinux_2_17_aarch64"; do
+            arch="${pair%%:*}"
+            plat="${pair#*:}"
+            LIN_TGZ="prebuilt-ffi/shuddhi_ffi-${V}-linux-${arch}.tar.gz"
+            if [ -f "$LIN_TGZ" ]; then
+              mkdir -p "/tmp/ffi-lin-${arch}"
+              tar -xzf "$LIN_TGZ" -C "/tmp/ffi-lin-${arch}"
+              python3 packages/python/build_wheel.py --lib "/tmp/ffi-lin-${arch}/shuddhi_ffi-${V}-linux-${arch}/libshuddhi_ffi.so" --plat-name "$plat" --outdir dist
+            fi
+          done
 
           (cd packaging/launchers && zip -r "../../dist/Shuddhi-${V}-launchers.zip" .)
       - uses: actions/upload-artifact@v4
@@ -323,6 +356,7 @@ jobs:
             dist/*.tgz
             dist/*.whl
             dist/*.tar.gz
+            dist/rules_dnr.json
 
   publish-release:
     name: Publish GitHub Release

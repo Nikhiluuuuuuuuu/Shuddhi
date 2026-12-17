@@ -8,8 +8,8 @@ packages:
     path: .
 settings:
   base:
-    MARKETING_VERSION: "0.4.1"
-    CURRENT_PROJECT_VERSION: "401"
+    MARKETING_VERSION: "0.5.0"
+    CURRENT_PROJECT_VERSION: "500"
     SWIFT_VERSION: "5.9"
     ENABLE_BITCODE: "NO"
     CODE_SIGNING_ALLOWED: "NO"
@@ -21,8 +21,11 @@ targets:
     sources:
       - App
       - Shortcuts
+      - Shared
     info:
       path: App/Info.plist
+    entitlements:
+      path: App/Shuddhi.entitlements
     dependencies:
       - package: ShuddhiKit
         product: ShuddhiKit
@@ -31,13 +34,17 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.shuddhi.ios
+        CODE_SIGN_ENTITLEMENTS: App/Shuddhi.entitlements
   ShuddhiShare:
     type: app-extension
     platform: iOS
     sources:
       - ShareExtension
+      - Shared
     info:
       path: ShareExtension/Info.plist
+    entitlements:
+      path: ShareExtension/ShuddhiShare.entitlements
     dependencies:
       - package: ShuddhiKit
         product: ShuddhiKit
@@ -45,13 +52,17 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.shuddhi.ios.ShareExtension
         APPLICATION_EXTENSION_API_ONLY: "YES"
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShuddhiShare.entitlements
   ShuddhiSafariExtension:
     type: app-extension
     platform: iOS
     sources:
       - SafariExtension
+      - Shared
     info:
       path: SafariExtension/Info.plist
+    entitlements:
+      path: SafariExtension/ShuddhiSafariExtension.entitlements
     dependencies:
       - package: ShuddhiKit
         product: ShuddhiKit
@@ -59,3 +70,15 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.shuddhi.ios.SafariExtension
         APPLICATION_EXTENSION_API_ONLY: "YES"
+        CODE_SIGN_ENTITLEMENTS: SafariExtension/ShuddhiSafariExtension.entitlements
+  ShuddhiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - Shared
+      - App/ShuddhiUpdater.swift
+    dependencies:
+      - target: Shuddhi
+      - package: ShuddhiKit
+        product: ShuddhiKit

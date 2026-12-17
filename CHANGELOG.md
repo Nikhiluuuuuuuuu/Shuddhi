@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+### Added
+- **OS-Native Light/Dark UI Across Every Platform:**
+  - Desktop tray & stats popup (`src/platform/tray/`): decomposed into `theme`, `diff_chips`, `view_model`, `renderer`, `os_window`, and `stats_popup`, rendering Light/Dark & accent-adaptive **Windows 11 Fluent 2** (DWM rounded corners + `SegUIVar`), **macOS Liquid Glass**, **Linux GNOME Libadwaita**, and **KDE Plasma 6 Breeze** with compact diff-chip badges (`-N params`, `-N hop`, `-bytes`).
+  - **iOS (`mobile/ios/`):** Minimal **iOS 26 Liquid Glass** UI (`GlassEffectContainer`, `.glassEffect`, `.buttonStyle(.glassProminent)` with `.ultraThinMaterial` fallback) displaying solely live App Group (`group.dev.shuddhi.shared`) protection statistics, automatic activation clipboard cleaning, and a bottom-pinned `Check for Updates` CTA.
+  - **Android (`mobile/android/`):** **Material 3 Expressive** Jetpack Compose UI with dynamic wallpaper colors, Adaptive/monochrome themed icons, ProGuard UniFFI/JNA keep rules, Robolectric activity flow tests, automatic focus/broker/Share/`PROCESS_TEXT` cleaning, and a bottom-pinned self-update CTA.
+  - **Browser Extension (`packaging/browser-extension/`):** OS/Light-Dark adaptive (`data-os="win|mac|linux|android"`) stats popup without manual copy/paste controls, `16`/`32`/`48`/`128` px PNG icons, automatic copy/address-bar/click/redirect/beacon scrubbing, and separate store-compliant Chrome MV3 vs Firefox MV3 target packaging (`build_targets.mjs`) verified with E2E SPA/Gmail/Google Docs/GitHub tests (`tests/extension_verify.mjs`, `tests/extension_e2e.mjs`).
+- **Cached SHA-256 Self-Updater (`src/updater/`, Mobile, Extension, CLI, Native Host):** Added `shuddhi update [--check] [--json]`, tray/popup update CTAs, `ShuddhiUpdater.swift`, and `ShuddhiUpdateManager.kt` (`PackageInstaller`) checking GitHub Releases, verifying `SHA256SUMS.txt`, caching verified downloads so repeat checks never re-download identical releases, and upgrading in-place.
+- **Hardening, 12/12 Fuzz Targets, SDK Packaging & Empirical Benchmarks (`docs/BENCHMARKS.md`):** Added 3 missing fuzz targets (`qr_scanner`, `bhttp_oblivious`, `policy_sync`), new integration suites (`policy_sync_and_ffi_tests`, `qr_oblivious_and_redirect_tests`, `ffi_integration`), low-contrast/skewed/scaled `rqrr` QR resilience + tests, explicit BHTTP HTTPS privacy relay threat-model enforcement in `oblivious.rs`, self-contained platform Python wheel bundling (`packages/python/build_wheel.py`), conditional ESM/CJS `@shuddhi/wasm` runtime matrix, closed-loop `.github/workflows/nightly-rules.yml` PR automation, and 10,773-URL head-to-head benchmark documentation in `docs/BENCHMARKS.md`.
+
 ## [0.4.1] - 2026-12-17
 
 ### Added
@@ -81,7 +92,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Tolerant RFC & Dual-Zone Parsing:** Preserves UTF-8, Punycode, IPv6, valueless flags (`?verbose`), OData `$` params, array brackets, matrix `;color=` params (while stripping `;jsessionid=`), SPA `#/...?` hash-route queries, scroll-to-text highlights (`#:~:text=`), and unescaped spaces/pipes/brackets.
 - **Native Installers & Packages Across All Platforms:** Windows NSIS setup EXE & portable ZIP (`x64`, `arm64`), macOS Universal `.pkg` & `.tar.gz` (`arm64` + `x64`), and Linux `.deb`, `.rpm`, and portable `.tar.gz` (`x64`, `arm64`).
 
-[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.0...v0.3.1

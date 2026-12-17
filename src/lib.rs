@@ -6,6 +6,7 @@ pub mod cli;
 pub mod daemon;
 pub mod engine;
 pub mod platform;
+pub mod updater;
 
 pub mod priors {
     pub use shuddhi_core::priors::{

@@ -3,12 +3,13 @@ import java.io.File
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val shuddhiVersion: String =
     (project.findProperty("shuddhiVersion") as String?)
         ?: System.getenv("SHUDDHI_VERSION")
-        ?: "0.4.1"
+        ?: "0.5.0"
 
 android {
     namespace = "dev.shuddhi.android"
@@ -18,12 +19,17 @@ android {
         applicationId = "dev.shuddhi.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 401
+        versionCode = 500
         versionName = shuddhiVersion
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
     }
 
     signingConfigs {
@@ -60,6 +66,10 @@ android {
         jvmTarget = "17"
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = false
@@ -68,5 +78,16 @@ android {
 }
 
 dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.09.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.core:core-ktx:1.15.0")
     implementation("net.java.dev.jna:jna:5.15.0@aar")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }

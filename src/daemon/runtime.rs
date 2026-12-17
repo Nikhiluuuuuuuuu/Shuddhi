@@ -1,6 +1,7 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -11,12 +12,13 @@ use crate::core::error::{Result, ShuddhiError};
 use crate::engine::CleaningEngine;
 use crate::platform::clipboard::{ClipboardBackend, SystemClipboard, spawn_clipboard_watcher};
 use crate::platform::hotkey::spawn_global_undo_hotkey;
-use crate::platform::notifications::{DesktopNotifier, Notifier};
+use crate::platform::notifications::{DesktopNotifier, NotificationPayload, Notifier};
 use crate::platform::tray::{
-    TrayCommand, TrayLoopEvent, TraySharedState, create_tray_event_loop, has_graphical_session,
-    run_tray_event_loop,
+    TrayCommand, TrayLoopEvent, TraySharedState, UpdateUiState, create_tray_event_loop,
+    has_graphical_session, run_tray_event_loop,
 };
 use crate::storage::{LearningCache, UndoHistory};
+use crate::updater::{InstallMethod, UpdatePhase, check_and_install_update, detect_install_method};
 
 use super::clipboard_processor::{ClipboardDigest, ClipboardProcessor};
 use super::daemon_log::DaemonLog;
@@ -119,6 +121,12 @@ pub fn run_hidden_daemon(explicit_data_dir: Option<&Path>, debug_unsafe_raw: boo
     let worker_shared = Arc::clone(&shared);
     let worker_proxy = proxy.clone();
     let worker_log = log.clone();
+    let worker_data_dir = data_dir.clone();
+    let worker_cmd_tx = cmd_tx.clone();
+    let worker_notifier = Arc::new(DesktopNotifier::new());
+    let pending_relaunch: Arc<std::sync::Mutex<Option<PathBuf>>> =
+        Arc::new(std::sync::Mutex::new(None));
+    let worker_relaunch = Arc::clone(&pending_relaunch);
 
     let worker_handle = thread::Builder::new()
         .name("shuddhi-clipboard-worker".to_owned())
@@ -132,6 +140,10 @@ pub fn run_hidden_daemon(explicit_data_dir: Option<&Path>, debug_unsafe_raw: boo
                 &hotkey_rx,
                 &worker_shared,
                 &worker_proxy,
+                &worker_data_dir,
+                &worker_cmd_tx,
+                &worker_notifier,
+                &worker_relaunch,
             );
             watcher_shutdown.stop();
             if let Some(guard) = hotkey_guard {
@@ -143,7 +155,12 @@ pub fn run_hidden_daemon(explicit_data_dir: Option<&Path>, debug_unsafe_raw: boo
             source,
         })?;
 
-    run_tray_event_loop(event_loop, proxy, shared, cmd_tx, &data_dir, worker_handle)
+    run_tray_event_loop(event_loop, proxy, shared, cmd_tx, &data_dir, worker_handle)?;
+
+    if let Some(target_exe) = pending_relaunch.lock().ok().and_then(|mut g| g.take()) {
+        spawn_upgraded_instance(&target_exe);
+    }
+    Ok(())
 }
 
 fn seed_initial_digest<N: Notifier + 'static>(
@@ -201,10 +218,15 @@ fn run_worker_loop<C: ClipboardBackend + 'static, N: Notifier + 'static>(
     clip_rx: &Receiver<()>,
     cmd_rx: &Receiver<TrayCommand>,
     hotkey_rx: &Receiver<()>,
-    shared: &TraySharedState,
+    shared: &Arc<TraySharedState>,
     proxy: &tao::event_loop::EventLoopProxy<TrayLoopEvent>,
+    data_dir: &Path,
+    cmd_tx: &crossbeam_channel::Sender<TrayCommand>,
+    notifier: &Arc<DesktopNotifier>,
+    pending_relaunch: &Arc<std::sync::Mutex<Option<PathBuf>>>,
 ) {
     let poll_tick = crossbeam_channel::tick(Duration::from_millis(350));
+    let update_in_flight = Arc::new(AtomicBool::new(false));
 
     loop {
         if lock.stop_requested() {
@@ -280,6 +302,23 @@ fn run_worker_loop<C: ClipboardBackend + 'static, N: Notifier + 'static>(
                         shared.can_undo.store(processor.has_undo_history(), Ordering::Relaxed);
                         let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
                     }
+                    Ok(TrayCommand::CheckForUpdates) => {
+                        if update_in_flight
+                            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                            .is_ok()
+                        {
+                            spawn_tray_update_task(
+                                Arc::clone(&update_in_flight),
+                                Arc::clone(shared),
+                                proxy.clone(),
+                                data_dir.to_path_buf(),
+                                cmd_tx.clone(),
+                                Arc::clone(notifier),
+                                Arc::clone(pending_relaunch),
+                                log.clone(),
+                            );
+                        }
+                    }
                     Ok(TrayCommand::Quit) | Err(_) => {
                         log.info("Tray quit requested; shutting down cleanly.");
                         break;
@@ -314,4 +353,148 @@ fn run_worker_loop<C: ClipboardBackend + 'static, N: Notifier + 'static>(
     }
 
     drop(lock);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn spawn_tray_update_task(
+    in_flight: Arc<AtomicBool>,
+    shared: Arc<TraySharedState>,
+    proxy: tao::event_loop::EventLoopProxy<TrayLoopEvent>,
+    data_dir: PathBuf,
+    cmd_tx: crossbeam_channel::Sender<TrayCommand>,
+    notifier: Arc<DesktopNotifier>,
+    pending_relaunch: Arc<std::sync::Mutex<Option<PathBuf>>>,
+    log: DaemonLog,
+) {
+    let _ = thread::Builder::new()
+        .name("shuddhi-self-updater".to_owned())
+        .spawn(move || {
+            let current_exe = std::env::current_exe().ok();
+            let method = current_exe.as_deref().map(detect_install_method);
+            let is_nsis = matches!(method, Some(InstallMethod::WindowsNsis { .. }));
+
+            shared.set_update_state(UpdateUiState::Checking);
+            let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
+
+            let res = check_and_install_update(
+                &data_dir,
+                None,
+                None,
+                method.as_ref(),
+                is_nsis,
+                &[],
+                |phase| {
+                    let ui = match phase {
+                        UpdatePhase::Checking => UpdateUiState::Checking,
+                        UpdatePhase::Downloading {
+                            version,
+                            received_bytes,
+                            total_bytes,
+                        } => {
+                            let pct = total_bytes
+                                .filter(|&t| t > 0)
+                                .map(|t| ((received_bytes.saturating_mul(100)) / t).min(100) as u8);
+                            UpdateUiState::Downloading {
+                                latest: version,
+                                percent: pct,
+                            }
+                        }
+                        UpdatePhase::Verifying { version }
+                        | UpdatePhase::Installing { version } => {
+                            UpdateUiState::Installing { latest: version }
+                        }
+                    };
+                    shared.set_update_state(ui);
+                    let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
+                },
+            );
+
+            match res {
+                Ok(summary) if !summary.upgraded => {
+                    shared.set_update_state(UpdateUiState::UpToDate {
+                        latest: summary.latest_version.clone(),
+                    });
+                    let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
+                    let _ = notifier.notify(&NotificationPayload::new(
+                        format!("Shuddhi v{} is up to date", summary.current_version),
+                        "You already have the latest verified release.",
+                        Some("Automatic Protection Active".to_owned()),
+                    ));
+                }
+                Ok(summary) => {
+                    log.info(&format!(
+                        "Self-update upgraded to v{} ({})",
+                        summary.latest_version, summary.detail
+                    ));
+                    shared.set_update_state(UpdateUiState::Upgraded {
+                        latest: summary.latest_version.clone(),
+                    });
+                    let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
+                    let _ = notifier.notify(&NotificationPayload::new(
+                        format!("Upgraded to Shuddhi v{}", summary.latest_version),
+                        "Restarting automatically with the new verified release.",
+                        Some(if summary.used_cached_download {
+                            "Installed from verified cache".to_owned()
+                        } else {
+                            "SHA-256 verified".to_owned()
+                        }),
+                    ));
+
+                    if !is_nsis {
+                        let relaunch_target = match method {
+                            Some(InstallMethod::MacOsAppBundle { app_bundle, .. }) => {
+                                Some(app_bundle)
+                            }
+                            _ => current_exe,
+                        };
+                        if let Some(target) = relaunch_target
+                            && let Ok(mut guard) = pending_relaunch.lock()
+                        {
+                            *guard = Some(target);
+                        }
+                    }
+                    let _ = cmd_tx.send(TrayCommand::Quit);
+                    let _ = proxy.send_event(TrayLoopEvent::ExternalStop);
+                }
+                Err(err) => {
+                    log.warn(&format!("Self-update failed: {err}"));
+                    shared.set_update_state(UpdateUiState::Error {
+                        summary: err.to_string(),
+                    });
+                    let _ = proxy.send_event(TrayLoopEvent::RefreshUi);
+                    let _ = notifier.notify(&NotificationPayload::new(
+                        "Update check failed",
+                        err.to_string(),
+                        Some("Check internet access or retry later".to_owned()),
+                    ));
+                }
+            }
+
+            in_flight.store(false, Ordering::SeqCst);
+        });
+}
+
+fn spawn_upgraded_instance(target: &Path) {
+    #[cfg(target_os = "macos")]
+    if target
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("app"))
+    {
+        let _ = Command::new("open").arg("-n").arg(target).spawn();
+        return;
+    }
+
+    let mut cmd = Command::new(target);
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(DETACHED_PROCESS | CREATE_NO_WINDOW);
+    }
+    let _ = cmd.spawn();
 }

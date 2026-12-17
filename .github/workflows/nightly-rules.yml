@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -19,18 +20,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
       - name: Install Linux desktop headers
         run: |
           sudo apt-get update
           sudo apt-get install -y libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev pkg-config libssl-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev curl
 
-      - name: Fetch upstream AdGuard & Brave tracking filter lists
+      - name: Fetch upstream ClearURLs, AdGuard & Brave tracking filter lists
         run: |
           mkdir -p /tmp/shuddhi-upstream
           curl -fsSL "https://filters.adtidy.org/extension/ublock/filters/17.txt" -o /tmp/shuddhi-upstream/adguard_trackers.txt
           curl -fsSL "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/clean-urls.json" -o /tmp/shuddhi-upstream/brave_clean_urls.json
-          cat /tmp/shuddhi-upstream/adguard_trackers.txt > /tmp/shuddhi-upstream/combined.txt
+          curl -fsSL "https://rules2.clearurls.xyz/data.minify.json" -o /tmp/shuddhi-upstream/clearurls.json || true
 
       - name: Resolve signing seed (use repository secret or ephemeral CI verification seed)
         id: keys
@@ -55,13 +59,19 @@ jobs:
           cargo run --release --locked -- pack verify /tmp/shuddhi-upstream/rules.shuddhi
           cargo run --release --locked -- pack export-dnr \
             --pack /tmp/shuddhi-upstream/rules.shuddhi \
-            --out /tmp/shuddhi-upstream/rules_dnr.json
+            --out packaging/browser-extension/rules_dnr.json
+          cp packaging/browser-extension/rules_dnr.json /tmp/shuddhi-upstream/rules_dnr.json
 
-      - name: Gate compiled pack against 2,400+ URLBench cases (zero-breakage required)
+      - name: Gate compiled pack against 10,700+ URLBench, property invariants & Playwright local-matrix
         run: |
           cargo run -p shuddhi-bench --release --locked -- \
             --verify-pack /tmp/shuddhi-upstream/rules.shuddhi \
             --fail-on-breakage | tee /tmp/shuddhi-upstream/urlbench_report.md
+          cargo test --workspace --tests --locked
+          cargo build --release --bin shuddhi --locked
+          node scripts/playwright_oracle/oracle.mjs --mode local-matrix
+          node --test tests/extension_verify.mjs
+          node --test tests/extension_e2e.mjs
 
       - uses: actions/upload-artifact@v4
         with:
@@ -70,3 +80,13 @@ jobs:
             /tmp/shuddhi-upstream/rules.shuddhi
             /tmp/shuddhi-upstream/rules_dnr.json
             /tmp/shuddhi-upstream/urlbench_report.md
+
+      - name: Open PR updating extension DNR ruleset when all zero-breakage gates pass
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore(rules): nightly validated DNR ruleset refresh"
+          branch: chore/nightly-dnr-rules
+          title: "chore(rules): Nightly validated DNR ruleset update"
+          body: "Automated closed-loop rule refresh gated by Ed25519 signature verification, URLBench (0% breakage), workspace property tests, and Playwright local-matrix oracle."
+          add-paths: |
+            packaging/browser-extension/rules_dnr.json

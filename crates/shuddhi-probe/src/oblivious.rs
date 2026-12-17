@@ -1,3 +1,14 @@
+//! Transport-Level RFC 9292 Binary HTTP (`message/bhttp`) Privacy Relay Client.
+//!
+//! **Threat Model:** Encapsulates zero-tracking HTTP GET/HEAD probe requests as Known-Length
+//! Binary HTTP (`message/bhttp`, RFC 9292) and forwards them over HTTPS (or SOCKS5h) to a
+//! user-configured privacy relay (`config.probe_ohttp_relay_url`).
+//! - **Origin Server View:** Sees only the relay's egress IP and zero-cookie minimal headers.
+//! - **Relay View:** Sees the TLS transport client and target authority (`X-Shuddhi-OHTTP-Target-Host`).
+//!   Because this module does not perform client-side RFC 9458 HPKE key encapsulation (`ohttp`/`hpke`),
+//!   do not deploy an untrusted third-party relay assuming relay-blind cryptographic encryption; pair
+//!   with a trusted self-hosted relay or Tor/SOCKS5h exit. Remote relays must use `https://`.
+
 use std::io::Read;
 
 use ureq::Agent;
@@ -8,6 +19,7 @@ use shuddhi_core::error::{Result, ShuddhiError};
 
 const BHTTP_FRAMING_KNOWN_LENGTH_REQUEST: u8 = 0;
 const BHTTP_FRAMING_KNOWN_LENGTH_RESPONSE: u8 = 1;
+const MAX_BHTTP_SECTION_BYTES: usize = 4 * 1024 * 1024;
 
 /// Decoded HTTP response extracted from an RFC 9292 Binary HTTP (`message/bhttp`) payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,11 +126,21 @@ pub fn decode_bhttp_response(raw: &[u8]) -> Result<BhttpResponse> {
     }
 
     let hdr_len = read_quic_varint(raw, &mut cursor)? as usize;
+    if hdr_len > MAX_BHTTP_SECTION_BYTES {
+        return Err(ShuddhiError::ProbeNetwork(
+            "BHTTP header section exceeds safety limit".to_owned(),
+        ));
+    }
     let hdr_bytes = take_slice(raw, &mut cursor, hdr_len)?;
     let headers = parse_header_section(hdr_bytes)?;
 
     let body = if cursor < raw.len() {
         let body_len = read_quic_varint(raw, &mut cursor)? as usize;
+        if body_len > MAX_BHTTP_SECTION_BYTES {
+            return Err(ShuddhiError::ProbeNetwork(
+                "BHTTP body section exceeds safety limit".to_owned(),
+            ));
+        }
         let remaining = raw.len().saturating_sub(cursor);
         let bounded = body_len.min(remaining);
         take_slice(raw, &mut cursor, bounded)?.to_vec()
@@ -131,6 +153,31 @@ pub fn decode_bhttp_response(raw: &[u8]) -> Result<BhttpResponse> {
         headers,
         body,
     })
+}
+
+/// Validates that non-loopback BHTTP privacy relays enforce HTTPS transport encryption.
+///
+/// Time Complexity:  O(|host|)
+/// Space Complexity: O(1)
+pub fn ensure_secure_relay_url(relay_url: &Url) -> Result<()> {
+    match relay_url.scheme() {
+        "https" => Ok(()),
+        "http" => {
+            let host = relay_url.host_str().unwrap_or("");
+            if host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "::1" {
+                Ok(())
+            } else {
+                Err(ShuddhiError::ProbeRejected {
+                    reason: format!(
+                        "remote BHTTP relay must use https:// (refusing plaintext http://{host})"
+                    ),
+                })
+            }
+        }
+        other => Err(ShuddhiError::ProbeRejected {
+            reason: format!("unsupported BHTTP relay scheme '{other}'"),
+        }),
+    }
 }
 
 /// Encodes an RFC 9292 Known-Length Binary HTTP response (used by relay test harnesses & gateways).
@@ -162,6 +209,7 @@ pub fn execute_via_ohttp_relay(
     accept: Option<&str>,
     config: &RuntimeConfig,
 ) -> Result<BhttpResponse> {
+    ensure_secure_relay_url(relay_url)?;
     let bhttp_req = encode_bhttp_request(method, target_url, accept);
     let mut req = agent
         .post(relay_url.as_str())
@@ -400,5 +448,35 @@ mod tests {
             Some("https://clean.example.org/target?utm_source=short&id=7")
         );
         server.join().unwrap();
+    }
+
+    #[test]
+    fn relay_requires_https_for_non_loopback_and_handles_informational_and_malformed_frames() {
+        let insecure = Url::parse("http://relay.example.com/bhttp").unwrap();
+        assert!(ensure_secure_relay_url(&insecure).is_err());
+
+        let secure = Url::parse("https://relay.example.com/bhttp").unwrap();
+        assert!(ensure_secure_relay_url(&secure).is_ok());
+
+        let loopback = Url::parse("http://127.0.0.1:8080/bhttp").unwrap();
+        assert!(ensure_secure_relay_url(&loopback).is_ok());
+
+        // Malformed / truncated / bad framing BHTTP inputs must fail gracefully without panicking.
+        assert!(decode_bhttp_response(&[]).is_err());
+        assert!(decode_bhttp_response(&[0x00, 0xC8]).is_err());
+        assert!(decode_bhttp_response(&[0x01, 0x80]).is_err());
+
+        // Informational 103 Early Hints block before final 200 OK payload.
+        let mut framed = Vec::new();
+        push_quic_varint(&mut framed, BHTTP_FRAMING_KNOWN_LENGTH_RESPONSE as u64);
+        push_quic_varint(&mut framed, 103);
+        push_var_bytes(&mut framed, &[]);
+        push_quic_varint(&mut framed, 200);
+        push_var_bytes(&mut framed, &[]);
+        push_var_bytes(&mut framed, b"ok");
+        push_quic_varint(&mut framed, 0);
+        let parsed = decode_bhttp_response(&framed).expect("1xx + 200 frame");
+        assert_eq!(parsed.status, 200);
+        assert_eq!(parsed.body, b"ok");
     }
 }

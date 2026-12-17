@@ -32,23 +32,23 @@ Every time you copy, scan a QR code, or click a link, Shuddhi:
 
 ## URLBench Verified Accuracy
 
-Measured with `cargo run -p shuddhi-bench --release -- --fail-on-breakage` across **10,759 stratified real-world URLs** (signed S3/GCS/Azure/Imgix/Cloudinary links, OAuth/PKCE, Figma/GitHub SPAs, social identity leaks, regional e-commerce via full Mozilla PSL `eTLD+1`, CNAME/ESP bounce links, and multi-hop redirects), verified alongside a headless Playwright + local-matrix DOM differential oracle (`scripts/playwright_oracle/oracle.mjs`):
+Measured with `cargo run -p shuddhi-bench --release -- --fail-on-breakage` across **10,773 stratified real-world URLs** (signed S3/GCS/Azure/Imgix/Discord/Cloudinary links, OAuth/PKCE, Figma/GitHub SPAs, social identity leaks, regional e-commerce via full Mozilla PSL `eTLD+1`, CNAME/ESP bounce links, Medium Friend Links, and multi-hop redirects), verified alongside [BENCHMARKS.md](docs/BENCHMARKS.md) and our differential DOM oracle (`scripts/playwright_oracle/oracle.mjs`):
 
 | Engine | Zero-Breakage Precision | Tracker Recall | $F_{0.25}$ | Breakage Rate | p50 Latency | p99 Latency |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Shuddhi v0.4.1** | **100.00%** | **100.00%** | **1.0000** | **0.00% (0)** | **32.3 µs** | **94.2 µs** |
-| Static Blocklist Baseline | 87.33% | 45.63% | — | 9.37% | — | — |
+| **Shuddhi v0.5.0** | **100.00%** | **100.00%** | **1.0000** | **0.00% (0)** | **63.5 µs** | **198.5 µs** |
+| Static Blocklist Baseline | 87.34% | 45.60% | — | 9.37% | — | — |
 
 ---
 
 ## Why Shuddhi?
 
-| Feature | Shuddhi v0.4.1 | Browser Extensions Only | Static Regex Scripts |
+| Feature | Shuddhi v0.5.0 | Browser Extensions Only | Static Regex Scripts |
 | :--- | :--- | :--- | :--- |
-| **Everywhere capture** | Clipboard (text, HTML & QR images) + **Smart Link Broker** + **MV3 DNR + WASM + Content Shield** + **UniFFI iOS/Android** + **Python/npm SDKs** | Browser tabs only | Manual terminal runs |
-| **Zero-breakage & zero-IP probing** | `proptest` invariants, full `psl2`, $F_{0.25}$ abstention, **SOCKS5h / RFC 9458 OHTTP** probing, 9/9 `cargo-fuzz` targets | Rule-list dependent | Frequently breaks links |
-| **Enterprise policy & security** | `ed25519-dalek` packs, `wl-clipboard-rs` Wayland, MDM TOML + Windows GPO policies, TOML/JSON rule sync, IDE auto-pause | Varies | None |
-| **Minimal Tray UX** | Pure-black `244×136` taskbarless stats popup (`Segoe UI` / `SF Pro`), macOS `@2x` monochrome templates, `Ctrl+Shift+Z` Undo | None | None |
+| **Everywhere capture** | Clipboard (text, HTML & QR images) + **Smart Link Broker** + **MV3 Chrome/Firefox DNR + WASM + Content Shield** + **UniFFI iOS/Android** + **Python/npm SDKs** | Browser tabs only | Manual terminal runs |
+| **Zero-breakage & zero-IP probing** | `proptest` invariants, full `psl2`, $F_{0.25}$ abstention, **SOCKS5h / RFC 9292 BHTTP HTTPS Relay**, **12/12 `cargo-fuzz`** targets | Rule-list dependent | Frequently breaks links |
+| **Enterprise policy & security** | `ed25519-dalek` packs, `wl-clipboard-rs` Wayland, MDM TOML + Windows GPO policies, TOML/JSON rule sync, IDE auto-pause, **cached SHA-256 self-updater** | Varies | None |
+| **OS-Native Adaptive UX** | Light/Dark & accent-adaptive **Windows 11 Fluent 2**, **macOS 26 / iOS 26 Liquid Glass**, **Android Material 3 Expressive**, **Linux Libadwaita / Breeze** (`256×188` stats + diff chips + bottom update CTA) | None | None |
 
 ---
 
@@ -58,27 +58,27 @@ Prebuilt native packages with SHA-256 checksums, CycloneDX SBOMs, and Sigstore b
 
 | Operating System | Architecture | Installer / Package | Notes |
 | :--- | :--- | :--- | :--- |
-| **Windows 10 / 11** | `x86_64` (64-bit) | [**`Shuddhi-Setup-0.4.1-windows-x64.exe`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-Setup-0.4.1-windows-x64.exe) / [Portable ZIP](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-0.4.1-windows-x64-portable.zip) | Per-user installer, taskbarless pure-black stats popup (`Segoe UI`), `Ctrl+Shift+Z` Undo, WinRT toast Undo, QR inspection, Smart Link Broker |
-| **Windows 11 on ARM** | `ARM64` (`aarch64`) | [**`Shuddhi-Setup-0.4.1-windows-arm64.exe`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-Setup-0.4.1-windows-arm64.exe) / [Portable ZIP](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-0.4.1-windows-arm64-portable.zip) | Native ARM64 Windows binary, installer, tray & notifications |
-| **macOS 13+** | Universal (`Apple Silicon + Intel`) | [**`Shuddhi-Setup-0.4.1-macos-universal.pkg`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-Setup-0.4.1-macos-universal.pkg) / [`.tar.gz`](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-0.4.1-macos-universal.tar.gz) | Universal Mach-O bundle (`Shuddhi.app`, `36×36` Retina `@2x` monochrome template icon, hardened runtime, `CFBundleURLTypes` Broker) |
-| **Debian / Ubuntu / Mint** | `amd64` (`x86_64`) | [**`shuddhi_0.4.1_linux_amd64.deb`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi_0.4.1_linux_amd64.deb) | Installs `/usr/bin/shuddhi`, `systemd --user` (`graphical-session.target`), `wl-clipboard-rs` Wayland & XDG autostart |
-| **Debian / Ubuntu / ARM64** | `arm64` (`aarch64`) | [**`shuddhi_0.4.1_linux_arm64.deb`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi_0.4.1_linux_arm64.deb) | Native ARM64 `.deb` |
-| **Fedora / RHEL / openSUSE** | `x86_64` / `aarch64` | [**`shuddhi-0.4.1-1.x86_64.rpm`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-0.4.1-1.x86_64.rpm) / [**`aarch64.rpm`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-0.4.1-1.aarch64.rpm) | Native RPM package with desktop entry and systemd user service |
-| **Generic Linux / AUR / AppImage** | `x86_64` / `arm64` | [**`shuddhi-0.4.1-linux-x64.tar.gz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-0.4.1-linux-x64.tar.gz) / [**`arm64.tar.gz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-0.4.1-linux-arm64.tar.gz) | Extract & run `./install.sh`, or build via `packaging/linux/PKGBUILD` / `build_appimage.sh` |
-| **Android 8+** | Universal (`arm64-v8a` / `armeabi-v7a` / `x86_64`) | [**`Shuddhi-0.4.1-android-universal.apk`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-0.4.1-android-universal.apk) / [JNI SDK](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-0.4.1-android-ffi-sdk.zip) | Full Android app (`MainActivity`), Default Link Broker, Share Target & Quick Settings tile powered by `shuddhi-ffi` |
-| **iOS 16+** | `arm64` / Simulator | [**`Shuddhi-0.4.1-ios-unsigned.ipa`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-0.4.1-ios-unsigned.ipa) / [XCFramework + SwiftPM](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-0.4.1-ios-xcframework-swift.zip) | Sideloadable IPA + `ShuddhiFFI.xcframework` + SwiftPM `ShuddhiKit` + Share Sheet, Safari Extension & Shortcuts |
-| **Chrome / Edge / Brave / Firefox** | WebExtension (MV3 + WASM) | [**`Shuddhi-0.4.1-browser-extension.zip`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-0.4.1-browser-extension.zip) | Ready-to-load extension with compiled `shuddhi-wasm`, DNR rules, click-hijack shield & pure-black popup |
-| **Python / npm / Launchers / FFI** | Cross-platform | [**`shuddhi-0.4.1-py3-none-any.whl`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-0.4.1-py3-none-any.whl) · [**`@shuddhi/wasm` `.tgz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/shuddhi-wasm-0.4.1-npm.tgz) · [**Launchers `.zip`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.4.1/Shuddhi-0.4.1-launchers.zip) | Python SDK, npm WASM package, native `shuddhi_ffi` libs (`.dll`/`.so`/`.dylib`), and Raycast / Alfred / PowerToys Run / Rofi / Git hook |
+| **Windows 10 / 11** | `x86_64` (64-bit) | [**`Shuddhi-Setup-0.5.0-windows-x64.exe`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-Setup-0.5.0-windows-x64.exe) / [Portable ZIP](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi-0.5.0-windows-x64-portable.zip) | Per-user installer, Fluent 2 taskbarless stats popup (`SegUIVar`), cached in-place self-updater, `Ctrl+Shift+Z` & WinRT toast Undo, QR inspection, Smart Link Broker |
+| **Windows 11 on ARM** | `ARM64` (`aarch64`) | [**`Shuddhi-Setup-0.5.0-windows-arm64.exe`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-Setup-0.5.0-windows-arm64.exe) / [Portable ZIP](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi-0.5.0-windows-arm64-portable.zip) | Native ARM64 Windows binary, installer, tray & cached self-updater |
+| **macOS 13+** | Universal (`Apple Silicon + Intel`) | [**`Shuddhi-Setup-0.5.0-macos-universal.pkg`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-Setup-0.5.0-macos-universal.pkg) / [`.tar.gz`](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi-0.5.0-macos-universal.tar.gz) | Universal Mach-O bundle (`Shuddhi.app`, Liquid Glass UI, `36×36` Retina `@2x` monochrome template icon, hardened runtime, `CFBundleURLTypes` Broker) |
+| **Debian / Ubuntu / Mint** | `amd64` (`x86_64`) | [**`shuddhi_0.5.0_linux_amd64.deb`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi_0.5.0_linux_amd64.deb) | Installs `/usr/bin/shuddhi`, GNOME Libadwaita / KDE Breeze tray popup, `systemd --user` (`graphical-session.target`), `wl-clipboard-rs` Wayland |
+| **Debian / Ubuntu / ARM64** | `arm64` (`aarch64`) | [**`shuddhi_0.5.0_linux_arm64.deb`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi_0.5.0_linux_arm64.deb) | Native ARM64 `.deb` |
+| **Fedora / RHEL / openSUSE** | `x86_64` / `aarch64` | [**`shuddhi-0.5.0-1.x86_64.rpm`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi-0.5.0-1.x86_64.rpm) / [**`aarch64.rpm`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi-0.5.0-1.aarch64.rpm) | Native RPM package with desktop entry and systemd user service |
+| **Generic Linux / AUR / AppImage** | `x86_64` / `arm64` | [**`shuddhi-0.5.0-linux-x64.tar.gz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi-0.5.0-linux-x64.tar.gz) / [**`arm64.tar.gz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi-0.5.0-linux-arm64.tar.gz) | Extract & run `./install.sh`, or build via `packaging/linux/PKGBUILD` / `build_appimage.sh` |
+| **Android 8+** | Universal (`arm64-v8a` / `armeabi-v7a` / `x86_64`) | [**`Shuddhi-0.5.0-android-universal.apk`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-0.5.0-android-universal.apk) / [JNI SDK](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-0.5.0-android-ffi-sdk.zip) | Material 3 Expressive stats UI + bottom `PackageInstaller` self-updater, Adaptive/monochrome icons, automatic Link Broker & Share Target |
+| **iOS 16–26+** | `arm64` / Simulator | [**`Shuddhi-0.5.0-ios-unsigned.ipa`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-0.5.0-ios-unsigned.ipa) / [XCFramework + SwiftPM](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-0.5.0-ios-xcframework-swift.zip) | iOS 26 Liquid Glass stats UI + cached updater, App Group sync across Share Sheet, Safari Extension & Shortcuts |
+| **Chrome / Edge / Brave / Firefox** | WebExtension (MV3 + WASM) | [**Chrome MV3 `.zip`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-0.5.0-chrome-extension.zip) · [**Firefox MV3 `.zip`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-0.5.0-firefox-extension.zip) | Separate store-compliant Chrome & Firefox builds (`16/32/48/128` PNGs), DNR + WASM + auto copy/address/click shield & OS-adaptive popup |
+| **Python / npm / Launchers / FFI** | Cross-platform | [**Python `.whl`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/latest) · [**`@shuddhi/wasm` `.tgz`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/shuddhi-wasm-0.5.0-npm.tgz) · [**Launchers `.zip`**](https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.5.0/Shuddhi-0.5.0-launchers.zip) | Self-contained native-bundled Python platform wheels, conditional ESM/CJS `@shuddhi/wasm`, native `shuddhi_ffi` libs, and 5 launcher plugins |
 
 ### Quick Install Commands
 
 ```bash
 # Linux (Debian / Ubuntu)
-sudo apt install ./shuddhi_0.4.1_linux_amd64.deb
+sudo apt install ./shuddhi_0.5.0_linux_amd64.deb
 shuddhi install
 
 # Linux (Fedora / RHEL)
-sudo dnf install ./shuddhi-0.4.1-1.x86_64.rpm
+sudo dnf install ./shuddhi-0.5.0-1.x86_64.rpm
 shuddhi install
 
 # Build Directly from Source (Requires Rust 1.88+)

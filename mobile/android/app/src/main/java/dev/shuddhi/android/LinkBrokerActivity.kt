@@ -8,9 +8,9 @@ import uniffi.shuddhi_ffi.FfiCleaningPreset
 import uniffi.shuddhi_ffi.cleanUrlMobile
 
 /**
- * Default HTTP/HTTPS Link Broker activity on Android (like Velja for Android).
- * Intercepts clicked links from chat/email apps, purifies them locally via `shuddhi-ffi`
- * in < 1 ms, and forwards to the user's preferred non-Shuddhi browser with loop protection.
+ * Default HTTP/HTTPS Link Broker activity on Android.
+ * Automatically intercepts clicked links system-wide, purifies them locally via `shuddhi-ffi`
+ * in < 1 ms, records shared statistics, and forwards directly to the user's browser.
  */
 class LinkBrokerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,7 +22,9 @@ class LinkBrokerActivity : Activity() {
         }
 
         val cleaned = try {
-            cleanUrlMobile(incoming, FfiCleaningPreset.BALANCED).cleanedUrl
+            val res = cleanUrlMobile(incoming, FfiCleaningPreset.BALANCED)
+            ShuddhiStatsStore.recordUrlResult(this, res)
+            res.cleanedUrl
         } catch (_: Exception) {
             incoming
         }

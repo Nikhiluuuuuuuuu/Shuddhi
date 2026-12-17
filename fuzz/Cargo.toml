@@ -79,3 +79,24 @@ path = "fuzz_targets/native_host.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "qr_scanner"
+path = "fuzz_targets/qr_scanner.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bhttp_oblivious"
+path = "fuzz_targets/bhttp_oblivious.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "policy_sync"
+path = "fuzz_targets/policy_sync.rs"
+test = false
+doc = false
+bench = false

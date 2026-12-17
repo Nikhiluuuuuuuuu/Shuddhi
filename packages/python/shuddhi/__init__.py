@@ -9,10 +9,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
-__version__ = "0.4.1"
-__all__ = ["clean_url", "clean_text", "ShuddhiError"]
+__version__ = "0.5.0"
+__all__ = ["clean_url", "clean_text", "clean_urls_batch", "native_library_path", "ShuddhiError"]
+
+VALID_PRESETS = frozenset({"conservative", "balanced", "strict", "share_ready", "share-ready"})
 
 
 class ShuddhiError(ValueError):
@@ -44,6 +46,11 @@ def _find_native_library() -> Optional[Path]:
             if cand.is_file():
                 return cand
     return None
+
+
+def native_library_path() -> Optional[Path]:
+    """Return the resolved path to the bundled or workspace `shuddhi_ffi` native library."""
+    return _find_native_library()
 
 
 class _NativeBridge:
@@ -86,6 +93,8 @@ _BRIDGE: Optional[_NativeBridge] = None
 
 
 def _get_bridge() -> Optional[_NativeBridge]:
+    if os.environ.get("SHUDDHI_FORCE_CLI_FALLBACK") == "1":
+        return None
     global _BRIDGE
     if _BRIDGE is None:
         lib = _find_native_library()
@@ -94,11 +103,19 @@ def _get_bridge() -> Optional[_NativeBridge]:
     return _BRIDGE
 
 
+def _validate_preset(preset: str) -> str:
+    norm = (preset or "balanced").strip().lower()
+    if norm not in VALID_PRESETS:
+        raise ShuddhiError(f"Unsupported cleaning preset: {preset!r}")
+    return norm
+
+
 def clean_url(url: str, preset: str = "balanced") -> dict[str, Any]:
     """Purify a single URL offline and return structured `CleaningOutcome` dictionary."""
+    norm_preset = _validate_preset(preset)
     bridge = _get_bridge()
     if bridge is not None:
-        return bridge.call_url(url, preset)
+        return bridge.call_url(url, norm_preset)
 
     bin_path = shutil.which("shuddhi")
     if not bin_path:
@@ -115,9 +132,10 @@ def clean_url(url: str, preset: str = "balanced") -> dict[str, Any]:
 
 def clean_text(text: str, preset: str = "balanced") -> dict[str, Any]:
     """Scan arbitrary text and clean all embedded HTTP/HTTPS URLs offline."""
+    norm_preset = _validate_preset(preset)
     bridge = _get_bridge()
     if bridge is not None:
-        return bridge.call_text(text, preset)
+        return bridge.call_text(text, norm_preset)
 
     bin_path = shutil.which("shuddhi")
     if not bin_path:
@@ -128,3 +146,8 @@ def clean_text(text: str, preset: str = "balanced") -> dict[str, Any]:
         encoding="utf-8",
     )
     return json.loads(out)
+
+
+def clean_urls_batch(urls: Sequence[str], preset: str = "balanced") -> list[dict[str, Any]]:
+    """Purify a sequence of URLs offline with linear O(N) invocation cost."""
+    return [clean_url(u, preset=preset) for u in urls]

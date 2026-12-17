@@ -161,6 +161,15 @@ pub enum CliCommand {
     },
     /// Interactive 30-second first-run purification playground (local clipboard test loop).
     Playground,
+    /// Check GitHub Releases and directly download, verify, install, and upgrade Shuddhi in-place.
+    Update {
+        /// Only check if a newer release is available without downloading or installing.
+        #[arg(long)]
+        check: bool,
+        /// Emit machine-readable JSON output.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

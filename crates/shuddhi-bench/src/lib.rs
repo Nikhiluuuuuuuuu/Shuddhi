@@ -21,6 +21,18 @@ pub struct BenchCase {
     pub expect_changed: bool,
 }
 
+/// Head-to-head comparison metrics for an external filter-list baseline on the exact same corpus.
+#[derive(Debug, Clone, Serialize)]
+pub struct CompetitorMetrics {
+    pub name: String,
+    pub exact_match_cases: usize,
+    pub breakage_cases: usize,
+    pub precision_pct: f64,
+    pub recall_pct: f64,
+    pub f0_25: f64,
+    pub breakage_rate_pct: f64,
+}
+
 /// Aggregated precision, recall, breakage, and tail-latency metrics across a benchmark run.
 #[derive(Debug, Clone, Serialize)]
 pub struct BenchReport {
@@ -42,6 +54,7 @@ pub struct BenchReport {
     pub baseline_naive_precision_pct: f64,
     pub baseline_naive_recall_pct: f64,
     pub baseline_naive_breakage_rate_pct: f64,
+    pub head_to_head: Vec<CompetitorMetrics>,
     pub category_breakdown: BTreeMap<String, CategoryMetrics>,
     pub sample_failures: Vec<String>,
 }
@@ -492,6 +505,10 @@ pub fn run_benchmark(cases: &[BenchCase], pack: Option<&RulePack>) -> BenchRepor
     let mut base_fn = 0usize;
     let mut base_breakage = 0usize;
 
+    let mut clearurls_acc = BaselineAccumulator::default();
+    let mut adguard_acc = BaselineAccumulator::default();
+    let mut brave_acc = BaselineAccumulator::default();
+
     let mut latencies_nanos: Vec<u64> = Vec::with_capacity(cases.len());
     let mut category_breakdown: BTreeMap<String, CategoryMetrics> = BTreeMap::new();
     let mut sample_failures = Vec::new();
@@ -549,6 +566,10 @@ pub fn run_benchmark(cases: &[BenchCase], pack: Option<&RulePack>) -> BenchRepor
         if bfp > 0 || (!case.expect_changed && naive != case.expected) {
             base_breakage += 1;
         }
+
+        clearurls_acc.record(case, &clean_clearurls_static_baseline(&case.input));
+        adguard_acc.record(case, &clean_adguard_removeparam_baseline(&case.input));
+        brave_acc.record(case, &clean_brave_queryfilter_baseline(&case.input));
     }
     let total_ms = total_started.elapsed().as_secs_f64() * 1_000.0;
 
@@ -602,6 +623,11 @@ pub fn run_benchmark(cases: &[BenchCase], pack: Option<&RulePack>) -> BenchRepor
         baseline_naive_precision_pct: base_prec,
         baseline_naive_recall_pct: base_rec,
         baseline_naive_breakage_rate_pct: (base_breakage as f64 / n) * 100.0,
+        head_to_head: vec![
+            clearurls_acc.finish("ClearURLs (Static Ruleset Model)", cases.len()),
+            adguard_acc.finish("AdGuard ($removeparam Model)", cases.len()),
+            brave_acc.finish("Brave (Static query_filter Model)", cases.len()),
+        ],
         category_breakdown,
         sample_failures,
     }
@@ -711,6 +737,151 @@ fn score_url_diff(raw_in: &str, expected: &str, actual: &str) -> (usize, usize, 
         }
     }
     (tp, fp, fn_)
+}
+
+#[derive(Default)]
+struct BaselineAccumulator {
+    exact_match: usize,
+    breakage: usize,
+    tp: usize,
+    fp: usize,
+    fn_: usize,
+}
+
+impl BaselineAccumulator {
+    fn record(&mut self, case: &BenchCase, candidate: &str) {
+        if candidate == case.expected {
+            self.exact_match += 1;
+        }
+        let (tp, fp, fn_) = score_url_diff(&case.input, &case.expected, candidate);
+        self.tp += tp;
+        self.fp += fp;
+        self.fn_ += fn_;
+        if fp > 0
+            || (!case.expect_changed && candidate != case.expected)
+            || has_missing_expected_param(&case.expected, candidate)
+        {
+            self.breakage += 1;
+        }
+    }
+
+    fn finish(self, name: &str, total_cases: usize) -> CompetitorMetrics {
+        let prec = if self.tp + self.fp == 0 {
+            100.0
+        } else {
+            (self.tp as f64 / (self.tp + self.fp) as f64) * 100.0
+        };
+        let rec = if self.tp + self.fn_ == 0 {
+            100.0
+        } else {
+            (self.tp as f64 / (self.tp + self.fn_) as f64) * 100.0
+        };
+        let n = total_cases.max(1) as f64;
+        CompetitorMetrics {
+            name: name.to_owned(),
+            exact_match_cases: self.exact_match,
+            breakage_cases: self.breakage,
+            precision_pct: prec,
+            recall_pct: rec,
+            f0_25: f_beta(self.tp, self.fp, self.fn_, 0.25),
+            breakage_rate_pct: (self.breakage as f64 / n) * 100.0,
+        }
+    }
+}
+
+fn filter_params_static(raw: &str, strip_keys: &[&str], strip_prefixes: &[&str]) -> String {
+    let Ok(mut u) = Url::parse(raw.trim()) else {
+        return raw.to_owned();
+    };
+    let total = u.query_pairs().count();
+    let kept: Vec<(String, String)> = u
+        .query_pairs()
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .filter(|(k, _)| {
+            let lk = k.to_ascii_lowercase();
+            !strip_keys.contains(&lk.as_str())
+                && !strip_prefixes.iter().any(|pref| lk.starts_with(pref))
+        })
+        .collect();
+    if kept.len() != total {
+        if kept.is_empty() {
+            u.set_query(None);
+        } else {
+            u.query_pairs_mut().clear().extend_pairs(kept);
+        }
+    }
+    u.into()
+}
+
+fn clean_clearurls_static_baseline(raw: &str) -> String {
+    // Representative static ClearURLs global + provider ruleset (misses unseen/novel heuristics & HMAC guardrails).
+    filter_params_static(
+        raw,
+        &[
+            "utm_source",
+            "utm_medium",
+            "utm_campaign",
+            "utm_term",
+            "utm_content",
+            "fbclid",
+            "gclid",
+            "dclid",
+            "gbraid",
+            "wbraid",
+            "yclid",
+            "msclkid",
+            "mc_cid",
+            "mc_eid",
+            "mkt_tok",
+            "igsh",
+            "igshid",
+            "si",
+            "ref_src",
+            "source",
+            "sk",
+        ],
+        &["utm_", "hsa_", "mtm_", "pk_", "ref_"],
+    )
+}
+
+fn clean_adguard_removeparam_baseline(raw: &str) -> String {
+    // Representative AdGuard `$removeparam` static filter behavior (strips broad keys globally).
+    filter_params_static(
+        raw,
+        &[
+            "fbclid", "gclid", "dclid", "msclkid", "yclid", "mc_cid", "mc_eid", "mkt_tok",
+            "srsltid", "_hsenc", "_hsmi", "__hsfp", "__hssc", "__hstc", "igshid", "igsh", "si",
+            "s", "t", "ref",
+        ],
+        &["utm_", "hsa_", "pk_", "mtm_", "oly_"],
+    )
+}
+
+fn clean_brave_queryfilter_baseline(raw: &str) -> String {
+    // Representative Brave `clean-urls.json` list (conservative on `s`/`t`/`ref`, misses unseen/redirect unwrapping).
+    filter_params_static(
+        raw,
+        &[
+            "fbclid",
+            "gclid",
+            "dclid",
+            "gbraid",
+            "wbraid",
+            "msclkid",
+            "yclid",
+            "mc_cid",
+            "mc_eid",
+            "mkt_tok",
+            "srsltid",
+            "_hsenc",
+            "_hsmi",
+            "igshid",
+            "igsh",
+            "oly_enc_id",
+            "oly_anon_id",
+        ],
+        &["utm_"],
+    )
 }
 
 fn clean_naive_baseline(raw: &str) -> String {

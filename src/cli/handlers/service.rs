@@ -217,3 +217,104 @@ pub(super) fn cmd_native_host(data_dir_override: Option<&Path>) -> Result<()> {
     let stdout = io::stdout();
     process_native_messaging_stream(stdin.lock(), stdout.lock(), &engine)
 }
+
+pub(super) fn cmd_update(
+    data_dir_override: Option<&Path>,
+    check_only: bool,
+    json: bool,
+) -> Result<()> {
+    let cfg = RuntimeConfig::load_or_default(data_dir_override)?;
+    let dir = cfg.resolved_data_dir();
+
+    if check_only {
+        match crate::updater::check_for_update(&dir, None, None, None)? {
+            crate::updater::UpdateCheckOutcome::UpToDate { current, latest } => {
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "status": "up_to_date",
+                            "current_version": current,
+                            "latest_version": latest,
+                            "update_available": false,
+                        })
+                    );
+                } else {
+                    println!("Shuddhi v{current} is up to date (latest: v{latest}).");
+                }
+            }
+            crate::updater::UpdateCheckOutcome::UpdateAvailable {
+                current,
+                latest,
+                asset,
+                cached_path,
+                ..
+            } => {
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "status": "update_available",
+                            "current_version": current,
+                            "latest_version": latest,
+                            "update_available": true,
+                            "asset_name": asset.name,
+                            "cached": cached_path.is_some(),
+                        })
+                    );
+                } else {
+                    println!(
+                        "Update available: v{current} -> v{latest} ({}{}). Run `shuddhi update` to upgrade.",
+                        asset.name,
+                        if cached_path.is_some() {
+                            ", cached & verified"
+                        } else {
+                            ""
+                        }
+                    );
+                }
+            }
+        }
+        return Ok(());
+    }
+
+    let summary =
+        crate::updater::check_and_install_update(&dir, None, None, None, false, &[], |phase| {
+            if !json {
+                match phase {
+                    crate::updater::UpdatePhase::Checking => {
+                        eprintln!("Checking for Shuddhi releases...");
+                    }
+                    crate::updater::UpdatePhase::Downloading {
+                        version,
+                        received_bytes,
+                        total_bytes,
+                    } => {
+                        if let Some(tot) = total_bytes.filter(|&t| t > 0) {
+                            let pct = (received_bytes * 100 / tot).min(100);
+                            eprint!("\rDownloading v{version}... {pct}%");
+                        }
+                    }
+                    crate::updater::UpdatePhase::Verifying { version } => {
+                        eprintln!("\nVerifying SHA-256 checksum for v{version}...");
+                    }
+                    crate::updater::UpdatePhase::Installing { version } => {
+                        eprintln!("Installing v{version}...");
+                    }
+                }
+            }
+        })?;
+
+    if json {
+        let serialized = serde_json::to_string_pretty(&summary).map_err(|err| {
+            ShuddhiError::StorageCorruption {
+                path: "stdout".to_owned(),
+                reason: err.to_string(),
+            }
+        })?;
+        println!("{serialized}");
+    } else {
+        println!("{}", summary.detail);
+    }
+    Ok(())
+}

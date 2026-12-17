@@ -6,6 +6,8 @@ use clap::Parser;
 use shuddhi::cli::{CliArgs, dispatch};
 
 fn main() -> ExitCode {
+    shuddhi::updater::cleanup_stale_old_binary();
+
     #[cfg(target_os = "windows")]
     attach_parent_console_if_needed();
 

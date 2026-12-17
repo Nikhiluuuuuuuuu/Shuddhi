@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.4.1}"
+VERSION="${1:-0.5.0}"
 VERSION="${VERSION#v}"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ANDROID_DIR="$REPO_ROOT/mobile/android"
@@ -59,6 +59,7 @@ cargo run --manifest-path tools/uniffi-bindgen/Cargo.toml --release -- generate 
 cd "$ANDROID_DIR"
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
+gradle --no-daemon testDebugUnitTest -PshuddhiVersion="$VERSION"
 gradle --no-daemon assembleRelease -PshuddhiVersion="$VERSION"
 
 APK_OUT="$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk"

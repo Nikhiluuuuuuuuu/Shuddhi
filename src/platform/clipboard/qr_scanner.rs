@@ -24,6 +24,9 @@ pub struct QrUrlDetection {
 
 /// Scans an RGBA image buffer (`width * height * 4` bytes) for QR codes carrying HTTP/HTTPS links.
 ///
+/// Uses `rqrr::PreparedImage` on the raw luminance plane first, then falls back to an
+/// adaptive min-max contrast stretch if needed for low-contrast dark-mode or washed-out captures.
+///
 /// Time Complexity:  O(W * H) bounded strictly by `MAX_QR_PIXELS`
 /// Space Complexity: O(W * H) grayscale buffer
 pub fn decode_qr_urls_from_rgba(width: u32, height: u32, rgba: &[u8]) -> Vec<String> {
@@ -42,17 +45,41 @@ pub fn decode_qr_urls_from_rgba(width: u32, height: u32, rgba: &[u8]) -> Vec<Str
         return Vec::new();
     }
 
-    let mut prepared = rqrr::PreparedImage::prepare_from_greyscale(w, h, |x, y| {
-        let base = (y * w + x) * 4;
-        let r = rgba[base] as u32;
-        let g = rgba[base + 1] as u32;
-        let b = rgba[base + 2] as u32;
-        let a = rgba[base + 3] as u32;
+    let mut min_luma = u8::MAX;
+    let mut max_luma = u8::MIN;
+    let mut gray = Vec::with_capacity(pixel_count);
+    for px in rgba[..expected_len].as_chunks::<4>().0 {
+        let r = px[0] as u32;
+        let g = px[1] as u32;
+        let b = px[2] as u32;
+        let a = px[3] as u32;
         // Blend alpha cleanly over white so transparent PNG QRs keep full finder contrast.
         let lum = (77 * r + 150 * g + 29 * b) >> 8;
-        ((lum * a + 255 * (255 - a)) / 255) as u8
-    });
+        let blended = ((lum * a + 255 * (255 - a)) / 255) as u8;
+        min_luma = min_luma.min(blended);
+        max_luma = max_luma.max(blended);
+        gray.push(blended);
+    }
 
+    let primary = decode_grids_from_gray(w, h, &gray);
+    if !primary.is_empty() {
+        return primary;
+    }
+
+    let span = max_luma.saturating_sub(min_luma);
+    if (8..200).contains(&span) {
+        for g in &mut gray {
+            let shifted = (*g - min_luma) as u32;
+            *g = ((shifted * 255) / span as u32) as u8;
+        }
+        return decode_grids_from_gray(w, h, &gray);
+    }
+
+    Vec::new()
+}
+
+fn decode_grids_from_gray(w: usize, h: usize, gray: &[u8]) -> Vec<String> {
+    let mut prepared = rqrr::PreparedImage::prepare_from_greyscale(w, h, |x, y| gray[y * w + x]);
     let mut urls = Vec::new();
     for grid in prepared.detect_grids() {
         if let Ok((_meta, content)) = grid.decode() {
@@ -341,6 +368,80 @@ mod tests {
         assert_eq!(hits[0].raw_url, "https://example.org/?gclid=AbCd1");
         assert!(hits[0].changed);
         assert_eq!(hits[0].cleaned_url, "https://example.org/");
+    }
+
+    #[test]
+    fn qr_scanner_decodes_low_contrast_skewed_and_scaled_qr_images() {
+        let base = encode_v2l_qr_rgba(b"https://ex.org/?utm_source=q", 6);
+        let engine = CleaningEngine::new(RuntimeConfig::default(), LearningCache::in_memory(16))
+            .expect("init engine");
+
+        // 1. Low-contrast washed gray capture (fg=132, bg=164 -> span only 32 levels)
+        let mut low_contrast = base.clone();
+        for px in low_contrast.rgba.as_chunks_mut::<4>().0 {
+            let v = if px[0] < 128 { 132 } else { 164 };
+            px[0] = v;
+            px[1] = v;
+            px[2] = v;
+        }
+        let lc_hits = inspect_rgba_qr_urls(&low_contrast, &engine);
+        assert_eq!(lc_hits.len(), 1);
+        assert_eq!(lc_hits[0].cleaned_url, "https://ex.org/");
+
+        // 2. Non-integer 1.37x screenshot scaling with bilinear filtering
+        let sw = ((base.width as f32) * 1.37).round() as u32;
+        let sh = sw;
+        let mut scaled_rgba = vec![255u8; (sw * sh * 4) as usize];
+        for y in 0..sh {
+            let sy = (y as f32 / sh as f32) * (base.height.saturating_sub(1) as f32);
+            let iy = (sy.round() as u32).min(base.height - 1);
+            for x in 0..sw {
+                let sx = (x as f32 / sw as f32) * (base.width.saturating_sub(1) as f32);
+                let ix = (sx.round() as u32).min(base.width - 1);
+                let src = ((iy * base.width + ix) * 4) as usize;
+                let dst = ((y * sw + x) * 4) as usize;
+                scaled_rgba[dst..dst + 4].copy_from_slice(&base.rgba[src..src + 4]);
+            }
+        }
+        let scaled_hits = inspect_rgba_qr_urls(
+            &RgbaImageFrame {
+                width: sw,
+                height: sh,
+                rgba: scaled_rgba,
+            },
+            &engine,
+        );
+        assert_eq!(scaled_hits.len(), 1);
+        assert_eq!(scaled_hits[0].cleaned_url, "https://ex.org/");
+
+        // 3. Skewed / sheared trapezoid camera perspective capture
+        let out_w = base.width + 64;
+        let out_h = base.height + 40;
+        let mut skewed_rgba = vec![240u8; (out_w * out_h * 4) as usize];
+        for y in 0..out_h {
+            let yf = y as f32;
+            let row_shift = 12.0 + (yf / out_h as f32) * 18.0;
+            let row_scale = 0.88 + (yf / out_h as f32) * 0.16;
+            for x in 0..out_w {
+                let sx = ((x as f32 - row_shift) / row_scale).round() as i32;
+                let sy = (y as i32) - 18;
+                if sx >= 0 && sx < base.width as i32 && sy >= 0 && sy < base.height as i32 {
+                    let src = ((sy as u32 * base.width + sx as u32) * 4) as usize;
+                    let dst = ((y * out_w + x) * 4) as usize;
+                    skewed_rgba[dst..dst + 4].copy_from_slice(&base.rgba[src..src + 4]);
+                }
+            }
+        }
+        let skew_hits = inspect_rgba_qr_urls(
+            &RgbaImageFrame {
+                width: out_w,
+                height: out_h,
+                rgba: skewed_rgba,
+            },
+            &engine,
+        );
+        assert_eq!(skew_hits.len(), 1);
+        assert_eq!(skew_hits[0].cleaned_url, "https://ex.org/");
     }
 
     #[test]

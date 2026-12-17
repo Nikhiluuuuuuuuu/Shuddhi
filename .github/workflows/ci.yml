@@ -76,7 +76,10 @@ jobs:
           python3 -m unittest discover -s packages/python/tests -t packages/python -v
           cargo run --manifest-path tools/uniffi-bindgen/Cargo.toml -- generate --library target/release/libshuddhi_ffi.so --language kotlin --no-format --out-dir /tmp/shuddhi-kt
           cargo run --manifest-path tools/uniffi-bindgen/Cargo.toml -- generate --library target/release/libshuddhi_ffi.so --language swift --no-format --out-dir /tmp/shuddhi-swift
-      - name: Run Playwright differential oracle (local-matrix zero-breakage check)
+      - name: Run Playwright differential oracle & extension/npm suites
         run: |
           cargo build --release --bin shuddhi --locked
           node scripts/playwright_oracle/oracle.mjs --mode local-matrix
+          node --test tests/extension_verify.mjs
+          node --test tests/extension_e2e.mjs
+          node packages/npm/tests/run_matrix.mjs

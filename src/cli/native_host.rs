@@ -167,9 +167,67 @@ fn handle_request(engine: &CleaningEngine, req: NativeRequest) -> Result<Vec<u8>
             serde_json::to_vec(&serde_json::json!({
                 "id": req.id,
                 "ok": true,
+                "version": env!("CARGO_PKG_VERSION"),
                 "learned_count": entries.len(),
                 "overrides": entries.iter().filter(|e| e.source == LearnedSource::UserUndoOverride).map(|e| (&e.host, &e.key)).collect::<Vec<_>>()
             }))
+        }
+        Some("check_update") => {
+            let dir = engine.config.resolved_data_dir();
+            match crate::updater::check_for_update(&dir, None, None, None) {
+                Ok(crate::updater::UpdateCheckOutcome::UpToDate { current, latest }) => {
+                    serde_json::to_vec(&serde_json::json!({
+                        "id": req.id,
+                        "ok": true,
+                        "update_available": false,
+                        "current_version": current,
+                        "latest_version": latest,
+                    }))
+                }
+                Ok(crate::updater::UpdateCheckOutcome::UpdateAvailable {
+                    current,
+                    latest,
+                    asset,
+                    cached_path,
+                    ..
+                }) => serde_json::to_vec(&serde_json::json!({
+                    "id": req.id,
+                    "ok": true,
+                    "update_available": true,
+                    "current_version": current,
+                    "latest_version": latest,
+                    "asset_name": asset.name,
+                    "cached": cached_path.is_some(),
+                })),
+                Err(err) => serde_json::to_vec(&NativeErrorResponse {
+                    id: req.id,
+                    ok: false,
+                    error: err.to_string(),
+                }),
+            }
+        }
+        Some("check_and_install_update") => {
+            let dir = engine.config.resolved_data_dir();
+            match crate::updater::check_and_install_update(
+                &dir,
+                None,
+                None,
+                None,
+                true,
+                &[],
+                |_| {},
+            ) {
+                Ok(summary) => serde_json::to_vec(&serde_json::json!({
+                    "id": req.id,
+                    "ok": true,
+                    "summary": summary,
+                })),
+                Err(err) => serde_json::to_vec(&NativeErrorResponse {
+                    id: req.id,
+                    ok: false,
+                    error: err.to_string(),
+                }),
+            }
         }
         _ => {
             if let Some(ref url) = req.url {

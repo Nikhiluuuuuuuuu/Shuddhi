@@ -180,7 +180,15 @@ fn evaluate_amazon_prior(path: &str, k: &str) -> Option<DomainPriorDecision> {
     if is_item_path
         && matches!(
             k,
-            "keywords" | "keyword" | "sr" | "sprefix" | "qid" | "crid" | "dib" | "dib_tag"
+            "keywords"
+                | "keyword"
+                | "sr"
+                | "sprefix"
+                | "qid"
+                | "crid"
+                | "dib"
+                | "dib_tag"
+                | "sp_csd"
         )
     {
         return Some(DomainPriorDecision {

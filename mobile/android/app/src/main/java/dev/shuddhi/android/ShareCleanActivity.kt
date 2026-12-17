@@ -11,8 +11,8 @@ import uniffi.shuddhi_ffi.FfiCleaningPreset
 import uniffi.shuddhi_ffi.cleanTextMobile
 
 /**
- * Android Share Sheet target (`ACTION_SEND`) cleaning tracking links offline and placing the
- * clean link/message directly onto Android's system clipboard.
+ * Android Share Sheet target (`ACTION_SEND`) cleaning tracking links automatically
+ * and placing the clean URL/message directly onto Android's system clipboard.
  */
 class ShareCleanActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,6 +20,8 @@ class ShareCleanActivity : Activity() {
         val sharedText = intent?.getStringExtra(Intent.EXTRA_TEXT)
         if (!sharedText.isNullOrBlank()) {
             val result = cleanTextMobile(sharedText, FfiCleaningPreset.BALANCED)
+            ShuddhiStatsStore.markAutoClipboardCleaned(this, result.cleanedText)
+            ShuddhiStatsStore.recordTextResult(this, result)
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("Shuddhi Clean URL", result.cleanedText))
             Toast.makeText(

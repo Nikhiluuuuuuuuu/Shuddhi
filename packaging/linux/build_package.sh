@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.4.1}"
+VERSION="${1:-0.5.0}"
 VERSION="${VERSION#v}"
 TARGET="${2:-}"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

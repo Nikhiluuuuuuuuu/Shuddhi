@@ -6,7 +6,7 @@ set -euo pipefail
 # monitoring requires either `ext-data-control-v1` / `zwlr-data-control-manager-v1` socket access
 # or OS Link-Broker mode (`shuddhi link-broker enable`).
 
-VERSION="${1:-0.4.1}"
+VERSION="${1:-0.5.0}"
 VERSION="${VERSION#v}"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DIST_DIR="$REPO_ROOT/dist"

@@ -92,6 +92,17 @@ fn main() -> ExitCode {
             report.baseline_naive_recall_pct,
             report.baseline_naive_breakage_rate_pct
         );
+        for comp in &report.head_to_head {
+            println!(
+                "| {} | {:.2}% | {:.2}% | {:.4} | {:.2}% ({}) | — | — |",
+                comp.name,
+                comp.precision_pct,
+                comp.recall_pct,
+                comp.f0_25,
+                comp.breakage_rate_pct,
+                comp.breakage_cases
+            );
+        }
         println!(
             "\nTotal elapsed: {:.2} ms | Exact full-URL matches: {}/{}",
             report.total_ms, report.exact_match_cases, report.total_cases

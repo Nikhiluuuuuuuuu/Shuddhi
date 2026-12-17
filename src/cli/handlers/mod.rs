@@ -88,6 +88,9 @@ pub fn dispatch(args: CliArgs) -> Result<()> {
         Some(CliCommand::Sync { action }) => pack_broker::cmd_sync(data_dir_override, action),
         Some(CliCommand::Policy { action }) => pack_broker::cmd_policy(action),
         Some(CliCommand::Playground) => clean::cmd_playground(data_dir_override),
+        Some(CliCommand::Update { check, json }) => {
+            service::cmd_update(data_dir_override, check, json)
+        }
     }
 }
 

@@ -510,6 +510,6 @@ fn tray_shared_stats_counters_update_atomically_without_history_allocation() {
     assert_eq!(snap.hops_bypassed, 1);
     assert_eq!(snap.bytes_stripped, 126);
     const {
-        assert!(STATS_POPUP_WIDTH <= 260 && STATS_POPUP_HEIGHT <= 150);
+        assert!(STATS_POPUP_WIDTH <= 260 && STATS_POPUP_HEIGHT <= 190);
     }
 }

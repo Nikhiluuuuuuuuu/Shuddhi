@@ -7,7 +7,7 @@ Unicode True
 !include "MUI2.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.4.1"
+  !define APP_VERSION "0.5.0"
 !endif
 !ifndef APP_ARCH
   !define APP_ARCH "x64"
@@ -62,6 +62,7 @@ Section "Shuddhi Core & System Tray" SecMain
 
     ; Remove legacy dual-binary, status shortcut, or stale doc artifacts if upgrading.
     Delete "$INSTDIR\shuddhi-daemon.exe"
+    Delete "$INSTDIR\shuddhi.exe.old"
     Delete "$INSTDIR\README.md"
     Delete "$INSTDIR\docs\ARCHITECTURE.md"
     Delete "$INSTDIR\docs\INTELLIGENCE_RESEARCH.md"
@@ -108,7 +109,9 @@ Section "Uninstall"
     RMDir "$SMPROGRAMS\${APP_NAME}"
 
     Delete "$INSTDIR\shuddhi.exe"
+    Delete "$INSTDIR\shuddhi.exe.old"
     Delete "$INSTDIR\shuddhi-daemon.exe"
+    Delete "$INSTDIR\shuddhi.exe.old"
     Delete "$INSTDIR\README.md"
     Delete "$INSTDIR\docs\ARCHITECTURE.md"
     Delete "$INSTDIR\docs\INTELLIGENCE_RESEARCH.md"

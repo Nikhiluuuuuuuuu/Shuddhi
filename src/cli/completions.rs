@@ -23,7 +23,7 @@ pub fn render_shell_completion(shell: ShellArg) -> &'static str {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if [[ ${COMP_CWORD} -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "start stop status install uninstall daemon clean explain undo config memory pack calibrate doctor completions native-host open link-broker sync policy playground --data-dir --debug-unsafe-raw --help --version" -- "${cur}") )
+        COMPREPLY=( $(compgen -W "start stop status install uninstall daemon clean explain undo config memory pack calibrate doctor completions native-host open link-broker sync policy playground update --data-dir --debug-unsafe-raw --help --version" -- "${cur}") )
         return 0
     fi
 
@@ -31,8 +31,8 @@ pub fn render_shell_completion(shell: ShellArg) -> &'static str {
         clean)
             COMPREPLY=( $(compgen -W "--json --offline --verify -" -- "${cur}") )
             ;;
-        explain|doctor)
-            COMPREPLY=( $(compgen -W "--json" -- "${cur}") )
+        explain|doctor|update)
+            COMPREPLY=( $(compgen -W "--check --json" -- "${cur}") )
             ;;
         config)
             COMPREPLY=( $(compgen -W "--privacy --scope --notify --preset --persist-undo --undo-ttl-secs --trusted-pack-pubkey" -- "${cur}") )
@@ -104,6 +104,7 @@ _shuddhi() {
         'sync:Export or import portable rule/profile bundles'
         'policy:Inspect active Enterprise MDM policy'
         'playground:Interactive 30-second cleaning playground'
+        'update:Check and self-upgrade Shuddhi from latest release'
     )
     _arguments -C \
         '--data-dir[Override data directory]:dir:_files -/' \
@@ -125,6 +126,7 @@ _shuddhi() {
                 sync) _values 'action' export import ;;
                 policy) _values 'action' status ;;
                 doctor|explain) _arguments '--json[Output JSON]' ;;
+                update) _arguments '--check[Check only]' '--json[Output JSON]' ;;
                 clean) _arguments '--json[Output JSON]' '--offline[Strict offline]' '--verify[Clean-Probe verify]' ;;
                 config) _arguments \
                     '--privacy[Privacy mode]:mode:(hybrid offline)' \
@@ -162,6 +164,7 @@ _shuddhi "$@"
             "complete -c shuddhi -n '__fish_use_subcommand' -a 'sync' -d 'Export/import portable sync bundles'\n",
             "complete -c shuddhi -n '__fish_use_subcommand' -a 'policy' -d 'Inspect Enterprise MDM policy'\n",
             "complete -c shuddhi -n '__fish_use_subcommand' -a 'playground' -d 'Interactive first-run playground'\n",
+            "complete -c shuddhi -n '__fish_use_subcommand' -a 'update' -d 'Check and self-upgrade Shuddhi'\n",
             "complete -c shuddhi -n '__fish_seen_subcommand_from completions' -a 'bash zsh fish pwsh'\n",
             "complete -c shuddhi -n '__fish_seen_subcommand_from memory' -a 'list clear'\n",
             "complete -c shuddhi -n '__fish_seen_subcommand_from pack' -a 'keygen compile verify install export-dnr'\n",
@@ -174,7 +177,7 @@ _shuddhi "$@"
             r#"Register-ArgumentCompleter -Native -CommandName 'shuddhi' -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     $tokens = $commandAst.CommandElements | ForEach-Object { $_.ToString() }
-    $cmds = @('start','stop','status','install','uninstall','daemon','clean','explain','undo','config','memory','pack','calibrate','doctor','completions','native-host','open','link-broker','sync','policy','playground')
+    $cmds = @('start','stop','status','install','uninstall','daemon','clean','explain','undo','config','memory','pack','calibrate','doctor','completions','native-host','open','link-broker','sync','policy','playground','update')
     if ($tokens.Count -le 2) {
         $cmds | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
@@ -186,6 +189,7 @@ _shuddhi "$@"
         'clean' { @('--json', '--offline', '--verify', '-') }
         'explain' { @('--json') }
         'doctor' { @('--json') }
+        'update' { @('--check', '--json') }
         'policy' { @('status') }
         'sync' { @('export', 'import') }
         'completions' { @('bash', 'zsh', 'fish', 'pwsh') }

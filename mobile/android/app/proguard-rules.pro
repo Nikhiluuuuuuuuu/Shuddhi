@@ -1,3 +1,7 @@
 -keep class com.sun.jna.** { *; }
+-keepclassmembers class com.sun.jna.** { *; }
 -keep class uniffi.shuddhi_ffi.** { *; }
+-keepclassmembers class uniffi.shuddhi_ffi.** { *; }
+-keep class dev.shuddhi.android.UpdateInstallReceiver { *; }
 -dontwarn java.awt.**
+-dontwarn javax.naming.**

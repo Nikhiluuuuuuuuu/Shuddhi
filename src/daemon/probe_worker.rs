@@ -14,7 +14,7 @@ use crate::platform::clipboard::ClipboardBackend;
 use crate::platform::notifications::{
     NotificationPayload, Notifier, extract_clean_host, middle_truncate,
 };
-use crate::platform::tray::{TrayLoopEvent, TraySharedState};
+use crate::platform::tray::{RecentCleanDiff, TrayLoopEvent, TraySharedState};
 use crate::storage::UndoHistory;
 use crate::verifier::is_probable_shortlink;
 
@@ -163,6 +163,14 @@ pub(crate) fn spawn_probe_worker<C: ClipboardBackend + 'static, N: Notifier + 's
                                 hops_added,
                                 saved_bytes,
                             );
+                            let diff_host = extract_clean_host(&improved_url).unwrap_or_default();
+                            bridge.shared.record_clean_diff(RecentCleanDiff {
+                                host: diff_host,
+                                removed_keys: extra_keys.clone(),
+                                hops_removed: hops_added,
+                                bytes_saved: saved_bytes,
+                                security_warning_count: 0,
+                            });
                             bridge.refresh();
                         }
                         if engine.config.notification_policy != NotificationPolicy::Silent {

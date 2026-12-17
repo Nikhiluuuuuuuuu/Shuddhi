@@ -16,7 +16,7 @@ use crate::platform::notifications::{
     NotificationPayload, Notifier, extract_clean_host, format_cleaned_notification, middle_truncate,
 };
 use crate::platform::policy_os::load_effective_policy;
-use crate::platform::tray::{TrayLoopEvent, TraySharedState};
+use crate::platform::tray::{RecentCleanDiff, TrayLoopEvent, TraySharedState};
 use crate::storage::{LearnedSource, LearnedVerdict, LearningCache, UndoHistory, UndoRecord};
 use crate::verifier::is_probable_shortlink;
 
@@ -552,6 +552,28 @@ impl<C: ClipboardBackend + 'static, N: Notifier + 'static> ClipboardProcessor<C,
         bridge
             .shared
             .record_clean_stats(params_removed, hops_removed, bytes_saved);
+        let removed_keys: Vec<String> = outcome
+            .reports
+            .iter()
+            .flat_map(|r| r.removed_params.iter().map(|p| p.key.clone()))
+            .collect();
+        let warning_count: usize = outcome
+            .reports
+            .iter()
+            .map(|r| r.security_warnings.len())
+            .sum();
+        let host = outcome
+            .reports
+            .first()
+            .and_then(|r| extract_clean_host(&r.cleaned_url))
+            .unwrap_or_default();
+        bridge.shared.record_clean_diff(RecentCleanDiff {
+            host,
+            removed_keys,
+            hops_removed,
+            bytes_saved,
+            security_warning_count: warning_count,
+        });
         bridge
             .shared
             .can_undo

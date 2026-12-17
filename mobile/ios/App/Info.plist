@@ -20,6 +20,12 @@
     <string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>altstore</string>
+        <string>sidestore</string>
+        <string>itms-services</string>
+    </array>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>
@@ -30,7 +36,5 @@
         <key>UIColorName</key>
         <string></string>
     </dict>
-    <key>UIUserInterfaceStyle</key>
-    <string>Dark</string>
 </dict>
 </plist>

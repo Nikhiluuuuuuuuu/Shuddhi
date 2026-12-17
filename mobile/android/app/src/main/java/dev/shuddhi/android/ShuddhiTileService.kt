@@ -10,7 +10,8 @@ import uniffi.shuddhi_ffi.FfiCleaningPreset
 import uniffi.shuddhi_ffi.cleanTextMobile
 
 /**
- * Quick Settings Tile letting Android users sanitize their active clipboard or toggle presets.
+ * Quick Settings Tile letting Android users sanitize their active clipboard in one tap
+ * and automatically sync cleaning metrics into `ShuddhiStatsStore`.
  */
 class ShuddhiTileService : TileService() {
     override fun onStartListening() {
@@ -30,8 +31,10 @@ class ShuddhiTileService : TileService() {
         }
         val result = cleanTextMobile(raw, FfiCleaningPreset.BALANCED)
         if (result.changed) {
+            ShuddhiStatsStore.markAutoClipboardCleaned(this, result.cleanedText)
+            ShuddhiStatsStore.recordTextResult(this, result)
             clipboard.setPrimaryClip(ClipData.newPlainText("Shuddhi Clean", result.cleanedText))
-            Toast.makeText(this, "Cleaned clipboard URLs", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Cleaned ${result.totalParamsRemoved} tracker(s)", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(this, "Clipboard already clean", Toast.LENGTH_SHORT).show()
         }

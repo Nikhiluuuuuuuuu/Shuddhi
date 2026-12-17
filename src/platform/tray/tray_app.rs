@@ -13,8 +13,10 @@ use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIc
 use crate::core::config::CleaningPreset;
 use crate::core::error::{Result, ShuddhiError};
 
+use super::diff_chips::{RecentCleanDiff, format_recent_diff_summary};
 use super::icons::build_tray_icon_state;
 use super::stats_popup::StatsPopup;
+use super::view_model::UpdateUiState;
 
 const ID_STATUS: &str = "shuddhi.status";
 const ID_CLEANED: &str = "shuddhi.cleaned";
@@ -27,15 +29,17 @@ const ID_PRESET_BALANCED: &str = "shuddhi.preset.balanced";
 const ID_PRESET_STRICT: &str = "shuddhi.preset.strict";
 const ID_PRESET_SHARE_READY: &str = "shuddhi.preset.share_ready";
 const ID_UNDO: &str = "shuddhi.undo";
+const ID_CHECK_UPDATES: &str = "shuddhi.check_updates";
 const ID_QUIT: &str = "shuddhi.quit";
 
-/// Control command sent from the native OS tray menu or global hotkey to the clipboard worker.
+/// Control command sent from the native OS tray menu, popup CTA, or global hotkey to the worker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCommand {
     TogglePause,
     SetHybridMode(bool),
     SetPreset(CleaningPreset),
     UndoLast,
+    CheckForUpdates,
     Quit,
 }
 
@@ -69,6 +73,8 @@ pub struct TraySharedState {
     pub can_undo: AtomicBool,
     active_preset: Mutex<CleaningPreset>,
     paused_app_name: Mutex<Option<String>>,
+    update_status: Mutex<UpdateUiState>,
+    recent_diff: Mutex<Option<RecentCleanDiff>>,
 }
 
 impl TraySharedState {
@@ -85,6 +91,31 @@ impl TraySharedState {
             can_undo: AtomicBool::new(can_undo),
             active_preset: Mutex::new(CleaningPreset::Balanced),
             paused_app_name: Mutex::new(None),
+            update_status: Mutex::new(UpdateUiState::Idle),
+            recent_diff: Mutex::new(None),
+        }
+    }
+
+    pub fn latest_clean_diff(&self) -> Option<RecentCleanDiff> {
+        self.recent_diff.lock().ok().and_then(|guard| guard.clone())
+    }
+
+    pub fn record_clean_diff(&self, diff: RecentCleanDiff) {
+        if let Ok(mut guard) = self.recent_diff.lock() {
+            *guard = Some(diff);
+        }
+    }
+
+    pub fn update_state(&self) -> UpdateUiState {
+        self.update_status
+            .lock()
+            .map(|guard| guard.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn set_update_state(&self, next: UpdateUiState) {
+        if let Ok(mut guard) = self.update_status.lock() {
+            *guard = next;
         }
     }
 
@@ -252,6 +283,7 @@ pub fn run_tray_event_loop(
         "Undo Last Clean (Ctrl+Shift+Z)"
     };
     let undo_item = MenuItem::with_id(ID_UNDO, undo_label, initial_can_undo, None);
+    let update_item = MenuItem::with_id(ID_CHECK_UPDATES, "Check for Updates...", true, None);
     let quit_item = MenuItem::with_id(ID_QUIT, "Quit Shuddhi", true, None);
 
     let sep1 = PredefinedMenuItem::separator();
@@ -267,6 +299,7 @@ pub fn run_tray_event_loop(
         &preset_submenu,
         &undo_item,
         &sep2,
+        &update_item,
         &quit_item,
     ])
     .map_err(|err| {
@@ -312,8 +345,9 @@ pub fn run_tray_event_loop(
             } => {
                 if let Some(ref mut popup) = stats_popup
                     && popup.id() == window_id
+                    && let Some(cmd) = popup.handle_window_event(&event, &shared)
                 {
-                    popup.handle_window_event(&event);
+                    let _ = cmd_tx.send(cmd);
                 }
             }
             Event::RedrawRequested(window_id) => {
@@ -333,6 +367,7 @@ pub fn run_tray_event_loop(
                     &hybrid_item,
                     (&preset_cons, &preset_bal, &preset_strict, &preset_share),
                     &undo_item,
+                    &update_item,
                     tray_icon.as_ref(),
                     &active_icon,
                     &probing_icon,
@@ -377,6 +412,9 @@ pub fn run_tray_event_loop(
                 }
                 ID_UNDO => {
                     let _ = cmd_tx.send(TrayCommand::UndoLast);
+                }
+                ID_CHECK_UPDATES => {
+                    let _ = cmd_tx.send(TrayCommand::CheckForUpdates);
                 }
                 ID_QUIT => {
                     let _ = cmd_tx.send(TrayCommand::Quit);
@@ -433,6 +471,7 @@ fn sync_tray_widgets(
         &CheckMenuItem,
     ),
     undo_item: &MenuItem,
+    update_item: &MenuItem,
     tray_icon: Option<&TrayIcon>,
     active_icon: &tray_icon::Icon,
     probing_icon: &tray_icon::Icon,
@@ -487,6 +526,38 @@ fn sync_tray_widgets(
         .set_checked(preset == CleaningPreset::ShareReady);
     undo_item.set_enabled(can_undo);
 
+    match shared.update_state() {
+        UpdateUiState::Idle => {
+            update_item.set_text("Check for Updates...");
+            update_item.set_enabled(true);
+        }
+        UpdateUiState::Checking => {
+            update_item.set_text("Checking for Updates...");
+            update_item.set_enabled(false);
+        }
+        UpdateUiState::UpToDate { latest } => {
+            update_item.set_text(format!("Up to date (v{latest})"));
+            update_item.set_enabled(true);
+        }
+        UpdateUiState::Downloading { latest, percent } => {
+            let pct = percent.map(|p| format!(" {p}%")).unwrap_or_default();
+            update_item.set_text(format!("Downloading v{latest}{pct}..."));
+            update_item.set_enabled(false);
+        }
+        UpdateUiState::Installing { latest } => {
+            update_item.set_text(format!("Upgrading to v{latest}..."));
+            update_item.set_enabled(false);
+        }
+        UpdateUiState::Upgraded { latest } => {
+            update_item.set_text(format!("Updated to v{latest}"));
+            update_item.set_enabled(true);
+        }
+        UpdateUiState::Error { .. } => {
+            update_item.set_text("Check for Updates (Retry)...");
+            update_item.set_enabled(true);
+        }
+    }
+
     if let Some(icon_handle) = tray_icon {
         let tooltip = if manual_paused {
             "Shuddhi — Paused".to_owned()
@@ -496,6 +567,10 @@ fn sync_tray_widgets(
             "Shuddhi — Verifying".to_owned()
         } else if cleaned == 0 {
             "Shuddhi — Active".to_owned()
+        } else if let Some(summary) =
+            format_recent_diff_summary(shared.latest_clean_diff().as_ref())
+        {
+            format!("Shuddhi — {cleaned} cleaned ({summary})")
         } else {
             format!("Shuddhi — {cleaned} cleaned ({})", format_bytes(bytes))
         };

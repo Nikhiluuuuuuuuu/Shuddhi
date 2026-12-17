@@ -952,5 +952,89 @@
     "input": "https://github.com/Nikhiluuuuuuuuu/shuddhi/blob/main/src/lib.rs?utm_source=discord#L10-L25",
     "expected": "https://github.com/Nikhiluuuuuuuuu/shuddhi/blob/main/src/lib.rs#L10-L25",
     "expect_changed": true
+  },
+  {
+    "name": "round9_flipkart_pid_preserved_strips_affid_otracker",
+    "input": "https://www.flipkart.com/noise-smartwatch/p/itm12345?pid=SMW12345&lid=LSTSMW123&affid=partner1&otracker=search&utm_source=social",
+    "expected": "https://www.flipkart.com/noise-smartwatch/p/itm12345?pid=SMW12345",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_amazon_de_preserves_th_strips_dib_sp_csd",
+    "input": "https://www.amazon.de/dp/B0BSHF7WHW?th=1&dib=eyJ2IjoiMSJ9&dib_tag=se&sp_csd=d2lkZ2V0TmFtZQ&utm_source=share",
+    "expected": "https://www.amazon.de/dp/B0BSHF7WHW?th=1",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_amazon_co_jp_preserves_psc_strips_pd_rd",
+    "input": "https://www.amazon.co.jp/dp/B09XS7JWHH?psc=1&pd_rd_w=AbCd1&pf_rd_p=EfGh2&utm_medium=social",
+    "expected": "https://www.amazon.co.jp/dp/B09XS7JWHH?psc=1",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_bestbuy_sku_preserved_strips_irclickid_loc",
+    "input": "https://www.bestbuy.com/site/headphones/6500123.p?skuId=6500123&irclickid=XyZ987AbC&irgwc=1&utm_source=impact",
+    "expected": "https://www.bestbuy.com/site/headphones/6500123.p?skuId=6500123",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_mailchimp_mc_eid_identity_stripped",
+    "input": "https://docs.example.org/changelog?page=3&mc_cid=0a1b2c3d4e&mc_eid=9f8e7d6c5b",
+    "expected": "https://docs.example.org/changelog?page=3",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_hubspot_hsa_and_hsenc_stripped",
+    "input": "https://blog.example.com/engineering/zero-copy?hsa_acc=123&hsa_cam=456&hsa_grp=789&_hsenc=p2ANqtz-_abc&_hsmi=991122",
+    "expected": "https://blog.example.com/engineering/zero-copy",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_discord_cdn_signed_asset_untouched",
+    "input": "https://cdn.discordapp.com/attachments/111111/222222/diagram.png?ex=6789abcd&is=67885a4d&hm=0123456789abcdef0123456789abcdef&utm_source=copy",
+    "expected": "https://cdn.discordapp.com/attachments/111111/222222/diagram.png?ex=6789abcd&is=67885a4d&hm=0123456789abcdef0123456789abcdef&utm_source=copy",
+    "expect_changed": false
+  },
+  {
+    "name": "round9_microsoft_entra_oauth_pkce_preserved",
+    "input": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=app-123&response_type=code&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&code_challenge=abc123&code_challenge_method=S256&state=s99&nonce=n88",
+    "expected": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=app-123&response_type=code&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&code_challenge=abc123&code_challenge_method=S256&state=s99&nonce=n88",
+    "expect_changed": false
+  },
+  {
+    "name": "round9_instagram_reel_strips_igsh_utm",
+    "input": "https://www.instagram.com/reel/CxY1234567/?igsh=MzRlODBiNWFlZA==&utm_source=ig_web_copy_link",
+    "expected": "https://www.instagram.com/reel/CxY1234567/",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_tiktok_video_strips_r_t_checksum",
+    "input": "https://www.tiktok.com/@creator/video/7390123456789012345?_t=8pQ1R2S3&_r=1&is_from_webapp=1",
+    "expected": "https://www.tiktok.com/@creator/video/7390123456789012345",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_reddit_share_id_strips_rdt_sh",
+    "input": "https://www.reddit.com/r/rust/comments/1abcdef/shuddhi_release/?utm_source=share&utm_medium=web3x&utm_name=web3xcss&share_id=AbCdEf12345",
+    "expected": "https://www.reddit.com/r/rust/comments/1abcdef/shuddhi_release/",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_medium_friends_link_preserved_strips_utm_source",
+    "input": "https://medium.com/@author/understanding-bhttp-123456789abc?source=friends_link&sk=0123456789abcdef&utm_source=twitter",
+    "expected": "https://medium.com/@author/understanding-bhttp-123456789abc?source=friends_link&sk=0123456789abcdef",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_beehiiv_email_tracking_stripped",
+    "input": "https://newsletter.example.org/p/security-digest?utm_source=beehiiv&utm_medium=email&_bhlid=9a8b7c6d5e4f",
+    "expected": "https://newsletter.example.org/p/security-digest",
+    "expect_changed": true
+  },
+  {
+    "name": "round9_imgix_signed_image_untouched",
+    "input": "https://assets.imgix.net/hero/banner.jpg?w=1200&fit=crop&s=99887766554433221100aabbccddeeff",
+    "expected": "https://assets.imgix.net/hero/banner.jpg?w=1200&fit=crop&s=99887766554433221100aabbccddeeff",
+    "expect_changed": false
   }
 ]

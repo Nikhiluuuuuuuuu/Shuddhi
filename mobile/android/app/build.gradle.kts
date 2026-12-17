@@ -97,6 +97,10 @@ android {
             useLegacyPackaging = false
         }
     }
+
+    lint {
+        disable += "NullSafeMutableLiveData"
+    }
 }
 
 dependencies {

@@ -1,0 +1,209 @@
+[
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "__hsfp",
+              "__hssc",
+              "__hstc",
+              "_hsenc",
+              "_hsmi",
+              "dclid",
+              "fbclid",
+              "gbraid",
+              "gclid",
+              "igsh",
+              "igshid",
+              "mc_cid",
+              "mc_eid",
+              "mkt_tok",
+              "msclkid",
+              "srsltid",
+              "ttclid",
+              "twclid",
+              "utm_campaign",
+              "utm_content",
+              "utm_id",
+              "utm_medium",
+              "utm_source",
+              "utm_term",
+              "wbraid",
+              "yclid"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "excludedRequestDomains": [
+        "amazonaws.com",
+        "blob.core.windows.net",
+        "cloudfront.net",
+        "imgix.net",
+        "res.cloudinary.com",
+        "storage.googleapis.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 1,
+    "priority": 1
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "lipi",
+              "trackingid"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "linkedin.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 2,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "si"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "open.spotify.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 3,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "share_id"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "reddit.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 4,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "s",
+              "t"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "x.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 5,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "si"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "youtu.be"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 6,
+    "priority": 2
+  },
+  {
+    "action": {
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "si"
+            ]
+          }
+        }
+      },
+      "type": "redirect"
+    },
+    "condition": {
+      "requestDomains": [
+        "youtube.com"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    },
+    "id": 7,
+    "priority": 2
+  }
+]

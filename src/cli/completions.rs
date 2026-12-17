@@ -23,7 +23,7 @@ pub fn render_shell_completion(shell: ShellArg) -> &'static str {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if [[ ${COMP_CWORD} -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "start stop status install uninstall daemon clean explain undo config memory pack calibrate doctor completions native-host --data-dir --debug-unsafe-raw --help --version" -- "${cur}") )
+        COMPREPLY=( $(compgen -W "start stop status install uninstall daemon clean explain undo config memory pack calibrate doctor completions native-host open link-broker --data-dir --debug-unsafe-raw --help --version" -- "${cur}") )
         return 0
     fi
 
@@ -41,7 +41,13 @@ pub fn render_shell_completion(shell: ShellArg) -> &'static str {
             COMPREPLY=( $(compgen -W "list clear" -- "${cur}") )
             ;;
         pack)
-            COMPREPLY=( $(compgen -W "keygen compile verify install" -- "${cur}") )
+            COMPREPLY=( $(compgen -W "keygen compile verify install export-dnr" -- "${cur}") )
+            ;;
+        open)
+            COMPREPLY=( $(compgen -W "--browser --arg --dry-run --json" -- "${cur}") )
+            ;;
+        link-broker)
+            COMPREPLY=( $(compgen -W "enable disable status route" -- "${cur}") )
             ;;
         completions)
             COMPREPLY=( $(compgen -W "bash zsh fish pwsh" -- "${cur}") )
@@ -87,6 +93,8 @@ _shuddhi() {
         'doctor:Verify OS clipboard, storage, and lock health'
         'completions:Generate shell completions'
         'native-host:Run WebExtensions Native Messaging loop'
+        'open:Clean URL and open in target browser'
+        'link-broker:Manage OS default-link broker mode'
     )
     _arguments -C \
         '--data-dir[Override data directory]:dir:_files -/' \
@@ -102,7 +110,9 @@ _shuddhi() {
             case "${words[1]}" in
                 completions) _values 'shell' bash zsh fish pwsh ;;
                 memory) _values 'action' list clear ;;
-                pack) _values 'action' keygen compile verify install ;;
+                pack) _values 'action' keygen compile verify install export-dnr ;;
+                open) _arguments '--browser[Target browser]' '--dry-run[Dry run]' '--json[Output JSON]' ;;
+                link-broker) _values 'action' enable disable status route ;;
                 doctor|explain) _arguments '--json[Output JSON]' ;;
                 clean) _arguments '--json[Output JSON]' '--offline[Strict offline]' '--verify[Clean-Probe verify]' ;;
                 config) _arguments \
@@ -136,16 +146,19 @@ _shuddhi "$@"
             "complete -c shuddhi -n '__fish_use_subcommand' -a 'doctor' -d 'Diagnose OS health'\n",
             "complete -c shuddhi -n '__fish_use_subcommand' -a 'completions' -d 'Generate shell completions'\n",
             "complete -c shuddhi -n '__fish_use_subcommand' -a 'native-host' -d 'Run browser Native Messaging host'\n",
+            "complete -c shuddhi -n '__fish_use_subcommand' -a 'open' -d 'Clean and open URL in target browser'\n",
+            "complete -c shuddhi -n '__fish_use_subcommand' -a 'link-broker' -d 'Manage OS default-link broker'\n",
             "complete -c shuddhi -n '__fish_seen_subcommand_from completions' -a 'bash zsh fish pwsh'\n",
             "complete -c shuddhi -n '__fish_seen_subcommand_from memory' -a 'list clear'\n",
-            "complete -c shuddhi -n '__fish_seen_subcommand_from pack' -a 'keygen compile verify install'\n",
+            "complete -c shuddhi -n '__fish_seen_subcommand_from pack' -a 'keygen compile verify install export-dnr'\n",
+            "complete -c shuddhi -n '__fish_seen_subcommand_from link-broker' -a 'enable disable status route'\n",
             "complete -c shuddhi -n '__fish_seen_subcommand_from doctor explain clean' -l json -d 'JSON output'\n"
         ),
         ShellArg::Pwsh => {
             r#"Register-ArgumentCompleter -Native -CommandName 'shuddhi' -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     $tokens = $commandAst.CommandElements | ForEach-Object { $_.ToString() }
-    $cmds = @('start','stop','status','install','uninstall','daemon','clean','explain','undo','config','memory','pack','calibrate','doctor','completions','native-host')
+    $cmds = @('start','stop','status','install','uninstall','daemon','clean','explain','undo','config','memory','pack','calibrate','doctor','completions','native-host','open','link-broker')
     if ($tokens.Count -le 2) {
         $cmds | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
@@ -159,7 +172,9 @@ _shuddhi "$@"
         'doctor' { @('--json') }
         'completions' { @('bash', 'zsh', 'fish', 'pwsh') }
         'memory' { @('list', 'clear') }
-        'pack' { @('keygen', 'compile', 'verify', 'install') }
+        'pack' { @('keygen', 'compile', 'verify', 'install', 'export-dnr') }
+        'open' { @('--browser', '--arg', '--dry-run', '--json') }
+        'link-broker' { @('enable', 'disable', 'status', 'route') }
         'config' { @('--privacy', '--scope', '--notify', '--preset', '--persist-undo', '--undo-ttl-secs', '--trusted-pack-pubkey') }
         default { @('--data-dir', '--debug-unsafe-raw', '--help') }
     }

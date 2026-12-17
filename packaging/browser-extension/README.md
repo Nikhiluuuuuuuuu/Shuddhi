@@ -1,13 +1,22 @@
-# Shuddhi Browser Companion Extension (MV3 + Firefox)
+# Shuddhi Browser Companion Extension (MV3 DNR + WebAssembly + Native Messaging)
 
-Minimal, privacy-first browser companion that sends link-cleaning requests to the local
-`shuddhi native-host` process over WebExtensions Native Messaging (`dev.shuddhi.native`)
-without bundling separate tracker lists inside the browser extension.
+Hybrid 3-tier browser companion for Chrome, Edge, Brave, and Firefox:
+
+1. **0 ms Network Pre-Flight (`declarativeNetRequest`):** `rules_dnr.json` strips known trackers and social-graph tokens (`utm_*`, `fbclid`, `gclid`, `si=`, `igsh=`, `share_id=`, `lipi=`, etc.) inside the browser engine before navigation packets leave your machine, while excluding signed cloud object-store hosts (`s3`, `cloudfront`, `storage.googleapis.com`, `blob.core.windows.net`, `imgix`, `cloudinary`).
+2. **In-Browser `shuddhi-core` WebAssembly (`crates/shuddhi-wasm`):** Runs the exact zero-unsafe Rust purification, guardrail, redirect-unwrapping, and Unicode-watermark engine directly inside the extension service worker with zero native IPC round-trip latency.
+3. **Desktop Daemon Sync (`dev.shuddhi.native`):** Shares local `UserUndoOverride` exceptions and unified stats with `shuddhi native-host`.
+
+## Building WASM & Updating DNR Rules
+
+```bash
+./packaging/browser-extension/build_wasm.sh
+# Or export custom ClearURLs / Brave / AdGuard / .shuddhi packs:
+shuddhi pack export-dnr --input clearurls.json --out packaging/browser-extension/rules_dnr.json
+```
 
 ## Native Host Registration
 
 1. Update `"path"` in `dev.shuddhi.native.json` to your installed `shuddhi` binary.
-   Note: Native Messaging does not forward custom `args` on Chromium/Firefox on all OSes; if your platform rejects `"args"`, point `"path"` to a two-line wrapper invoking `shuddhi native-host`.
 2. Install the manifest:
    - **Linux Chromium/Chrome:** `~/.config/google-chrome/NativeMessagingHosts/dev.shuddhi.native.json`
    - **Linux Firefox:** `~/.mozilla/native-messaging-hosts/dev.shuddhi.native.json`

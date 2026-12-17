@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::error::{Result, ShuddhiError};
 use crate::intelligence::pipeline::CleaningEngine;
+use crate::storage::{LearnedSource, LearnedVerdict};
 
 /// Hard frame cap (1 MiB) protecting against corrupted or malicious Native Messaging headers.
 pub const MAX_NATIVE_MESSAGE_BYTES: usize = 1_048_576;
@@ -13,9 +14,15 @@ struct NativeRequest {
     #[serde(default)]
     id: Option<serde_json::Value>,
     #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
     url: Option<String>,
     #[serde(default)]
     text: Option<String>,
+    #[serde(default)]
+    host: Option<String>,
+    #[serde(default)]
+    key: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -122,39 +129,84 @@ pub fn process_native_messaging_stream<R: Read, W: Write>(
 }
 
 fn handle_request(engine: &CleaningEngine, req: NativeRequest) -> Result<Vec<u8>> {
-    let bytes = if let Some(ref url) = req.url {
-        match engine.clean_url(url) {
-            Ok(rep) => serde_json::to_vec(&NativeUrlResponse {
-                id: req.id,
-                ok: true,
-                changed: rep.changed,
-                original: rep.original_url,
-                cleaned: rep.cleaned_url,
-                removed_params: rep.removed_params.into_iter().map(|p| p.key).collect(),
-                unwrapped_hops: rep.unwrapped_hops,
-            }),
-            Err(err) => serde_json::to_vec(&NativeErrorResponse {
-                id: req.id,
-                ok: false,
-                error: err.to_string(),
-            }),
+    let bytes = match req.action.as_deref() {
+        Some("record_override") => {
+            let (Some(host), Some(key)) = (req.host.as_deref(), req.key.as_deref()) else {
+                return serde_json::to_vec(&NativeErrorResponse {
+                    id: req.id,
+                    ok: false,
+                    error: "record_override requires 'host' and 'key'".to_owned(),
+                })
+                .map_err(|err| ShuddhiError::StorageCorruption {
+                    path: "native-host:json".to_owned(),
+                    reason: err.to_string(),
+                });
+            };
+            if let Ok(mut cache) = engine.cache.write() {
+                cache.record(
+                    host,
+                    key,
+                    LearnedVerdict::Functional,
+                    LearnedSource::UserUndoOverride,
+                    1.0,
+                );
+                let _ = cache.save();
+            }
+            serde_json::to_vec(&serde_json::json!({
+                "id": req.id,
+                "ok": true,
+                "saved_override": { "host": host, "key": key }
+            }))
         }
-    } else if let Some(ref text) = req.text {
-        let outcome = engine.clean_text(text);
-        serde_json::to_vec(&NativeTextResponse {
-            id: req.id,
-            ok: true,
-            changed: outcome.changed,
-            cleaned: outcome.cleaned_text,
-            urls_found: outcome.urls_found,
-            urls_cleaned: outcome.urls_cleaned,
-        })
-    } else {
-        serde_json::to_vec(&NativeErrorResponse {
-            id: req.id,
-            ok: false,
-            error: "request must provide 'url' or 'text'".to_owned(),
-        })
+        Some("get_stats") => {
+            let entries = engine
+                .cache
+                .read()
+                .map(|c| c.snapshot_entries())
+                .unwrap_or_default();
+            serde_json::to_vec(&serde_json::json!({
+                "id": req.id,
+                "ok": true,
+                "learned_count": entries.len(),
+                "overrides": entries.iter().filter(|e| e.source == LearnedSource::UserUndoOverride).map(|e| (&e.host, &e.key)).collect::<Vec<_>>()
+            }))
+        }
+        _ => {
+            if let Some(ref url) = req.url {
+                match engine.clean_url(url) {
+                    Ok(rep) => serde_json::to_vec(&NativeUrlResponse {
+                        id: req.id,
+                        ok: true,
+                        changed: rep.changed,
+                        original: rep.original_url,
+                        cleaned: rep.cleaned_url,
+                        removed_params: rep.removed_params.into_iter().map(|p| p.key).collect(),
+                        unwrapped_hops: rep.unwrapped_hops,
+                    }),
+                    Err(err) => serde_json::to_vec(&NativeErrorResponse {
+                        id: req.id,
+                        ok: false,
+                        error: err.to_string(),
+                    }),
+                }
+            } else if let Some(ref text) = req.text {
+                let outcome = engine.clean_text(text);
+                serde_json::to_vec(&NativeTextResponse {
+                    id: req.id,
+                    ok: true,
+                    changed: outcome.changed,
+                    cleaned: outcome.cleaned_text,
+                    urls_found: outcome.urls_found,
+                    urls_cleaned: outcome.urls_cleaned,
+                })
+            } else {
+                serde_json::to_vec(&NativeErrorResponse {
+                    id: req.id,
+                    ok: false,
+                    error: "request must provide 'url', 'text', or 'action'".to_owned(),
+                })
+            }
+        }
     };
 
     bytes.map_err(|err| ShuddhiError::StorageCorruption {

@@ -9,7 +9,19 @@ fn main() -> ExitCode {
     #[cfg(target_os = "windows")]
     attach_parent_console_if_needed();
 
-    let args = CliArgs::parse();
+    let raw_args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    let args = if raw_args.get(1).and_then(|s| s.to_str()).is_some_and(|s| {
+        let low = s.to_ascii_lowercase();
+        low.starts_with("https://") || low.starts_with("http://")
+    }) {
+        let mut rewritten = Vec::with_capacity(raw_args.len() + 1);
+        rewritten.push(raw_args[0].clone());
+        rewritten.push(std::ffi::OsString::from("open"));
+        rewritten.extend_from_slice(&raw_args[1..]);
+        CliArgs::parse_from(rewritten)
+    } else {
+        CliArgs::parse()
+    };
     match dispatch(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {

@@ -120,6 +120,53 @@ pub enum CliCommand {
     /// Run Chrome/Firefox WebExtensions stdio Native Messaging host loop (`dev.shuddhi.native`).
     #[command(name = "native-host")]
     NativeHost,
+    /// Clean an HTTP/HTTPS URL and open it in your target browser (OS Default-Link Broker handoff).
+    Open {
+        url: String,
+        #[arg(long)]
+        browser: Option<String>,
+        #[arg(long = "arg")]
+        args: Vec<String>,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Manage OS Default-Link Broker mode (`http`/`https` click interception & browser/profile routing).
+    #[command(name = "link-broker")]
+    LinkBroker {
+        #[command(subcommand)]
+        action: LinkBrokerAction,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LinkBrokerAction {
+    /// Register Shuddhi as an OS HTTP/HTTPS link handler routing cleaned links to `--browser`.
+    Enable {
+        #[arg(long)]
+        browser: Option<String>,
+        #[arg(long = "arg")]
+        args: Vec<String>,
+    },
+    /// Unregister OS Default-Link Broker handler cleanly.
+    Disable,
+    /// Show OS link-broker registration status and discovered local browsers.
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Add or remove a per-domain browser/profile routing rule (e.g., Work vs Personal).
+    Route {
+        #[arg(long)]
+        domain: String,
+        #[arg(long)]
+        browser: Option<String>,
+        #[arg(long = "arg")]
+        args: Vec<String>,
+        #[arg(long)]
+        remove: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -148,6 +195,19 @@ pub enum PackAction {
         pack: PathBuf,
         #[arg(long)]
         pubkey_hex: Option<String>,
+    },
+    /// Export Chrome Manifest V3 `declarativeNetRequest` rules (`rules_dnr.json`).
+    ExportDnr {
+        /// Optional raw ClearURLs/Brave/AdGuard filter list file. Omit to export built-in curated DNR rules.
+        #[arg(long)]
+        input: Option<PathBuf>,
+        #[arg(long, value_enum, default_value = "auto")]
+        format: PackFormatArg,
+        /// Optional verified binary `.shuddhi` pack file to convert into MV3 DNR rules.
+        #[arg(long)]
+        pack: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
     },
 }
 

@@ -1,16 +1,35 @@
 {
   "manifest_version": 3,
   "name": "Shuddhi Link Companion",
-  "version": "0.2.0",
-  "description": "Purifies tracking parameters and redirect wrappers before opening or copying links via the local Shuddhi native host.",
+  "version": "0.3.0",
+  "description": "Zero-latency Chrome/Firefox link purification via declarativeNetRequest pre-flight stripping, shuddhi-core WebAssembly, and desktop Native Messaging sync.",
   "permissions": [
+    "declarativeNetRequest",
     "nativeMessaging",
     "contextMenus",
+    "storage",
     "tabs"
   ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "shuddhi_core_dnr",
+        "enabled": true,
+        "path": "rules_dnr.json"
+      }
+    ]
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "background": {
     "service_worker": "background.js",
-    "scripts": ["background.js"]
+    "scripts": ["background.js"],
+    "type": "module"
   },
   "browser_specific_settings": {
     "gecko": {

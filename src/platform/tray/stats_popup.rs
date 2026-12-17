@@ -151,12 +151,18 @@ pub struct StatsPopup {
     fonts: UiFontPack,
     visible: bool,
     pixels: Vec<u32>,
+    // Drop the hidden owner last so Windows never destroys the owned popup prematurely.
+    #[cfg(target_os = "windows")]
+    _owner: Option<win32_popup::HiddenOwnerWindow>,
 }
 
 impl StatsPopup {
     /// Creates a hidden compact stats window ready for instant tray toggle.
     pub fn create(target: &EventLoopWindowTarget<TrayLoopEvent>) -> Result<Self> {
-        let window = WindowBuilder::new()
+        #[cfg(target_os = "windows")]
+        let owner = win32_popup::HiddenOwnerWindow::create();
+
+        let builder = WindowBuilder::new()
             .with_title("Shuddhi")
             .with_inner_size(LogicalSize::new(
                 STATS_POPUP_WIDTH as f64,
@@ -165,11 +171,37 @@ impl StatsPopup {
             .with_resizable(false)
             .with_decorations(false)
             .with_always_on_top(true)
-            .with_visible(false)
-            .build(target)
-            .map_err(|err| {
-                ShuddhiError::PlatformUnsupported(format!("failed to create stats popup: {err}"))
-            })?;
+            .with_visible(false);
+
+        #[cfg(target_os = "windows")]
+        let builder = {
+            use tao::platform::windows::WindowBuilderExtWindows;
+            let mut b = builder
+                .with_skip_taskbar(true)
+                .with_undecorated_shadow(false);
+            if let Some(ref own) = owner {
+                b = b.with_owner_window(own.hwnd());
+            }
+            b
+        };
+
+        #[cfg(any(
+            target_os = "linux",
+            target_os = "dragonfly",
+            target_os = "freebsd",
+            target_os = "netbsd",
+            target_os = "openbsd"
+        ))]
+        let builder = {
+            use tao::platform::unix::WindowBuilderExtUnix;
+            builder.with_skip_taskbar(true)
+        };
+
+        let window = builder.build(target).map_err(|err| {
+            ShuddhiError::PlatformUnsupported(format!("failed to create stats popup: {err}"))
+        })?;
+        #[cfg(target_os = "windows")]
+        win32_popup::enforce_tool_window(&window);
 
         let window = Rc::new(window);
         let context = Context::new(Rc::clone(&window)).map_err(|err| {
@@ -185,6 +217,8 @@ impl StatsPopup {
             fonts: UiFontPack::load_system_default(),
             visible: false,
             pixels: Vec::new(),
+            #[cfg(target_os = "windows")]
+            _owner: owner,
         })
     }
 
@@ -202,7 +236,26 @@ impl StatsPopup {
 
     pub fn show_anchored(&mut self, anchor_phys: Option<PhysicalPosition<f64>>) {
         position_popup_near_anchor(&self.window, anchor_phys);
+        #[cfg(target_os = "windows")]
+        win32_popup::enforce_tool_window(&self.window);
         self.window.set_visible(true);
+        #[cfg(target_os = "windows")]
+        {
+            use tao::platform::windows::WindowExtWindows;
+            win32_popup::enforce_tool_window(&self.window);
+            let _ = self.window.set_skip_taskbar(true);
+        }
+        #[cfg(any(
+            target_os = "linux",
+            target_os = "dragonfly",
+            target_os = "freebsd",
+            target_os = "netbsd",
+            target_os = "openbsd"
+        ))]
+        {
+            use tao::platform::unix::WindowExtUnix;
+            let _ = self.window.set_skip_taskbar(true);
+        }
         self.window.set_focus();
         self.visible = true;
         self.window.request_redraw();
@@ -774,5 +827,159 @@ mod tests {
         );
         // Top-left tile interior is pure dark neutral #0A0A0A
         assert_eq!(pixels[(50 * STATS_POPUP_WIDTH + 100) as usize], BG_TILE);
+    }
+
+    #[test]
+    fn tool_window_style_strips_appwindow_and_adds_toolwindow() {
+        let initial = WS_EX_APPWINDOW | 0x0000_0008; // WS_EX_APPWINDOW | WS_EX_TOPMOST
+        let updated = normalize_tool_window_ex_style(initial);
+        assert_eq!(updated & WS_EX_APPWINDOW, 0);
+        assert_ne!(updated & WS_EX_TOOLWINDOW, 0);
+        assert_ne!(updated & 0x0000_0008, 0);
+    }
+}
+
+#[cfg(any(target_os = "windows", test))]
+const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
+
+#[cfg(any(target_os = "windows", test))]
+const WS_EX_APPWINDOW: u32 = 0x0004_0000;
+
+/// Clears `WS_EX_APPWINDOW` and enables `WS_EX_TOOLWINDOW` so Windows treats the
+/// popup purely as a tray flyout rather than a taskbar tab or Alt+Tab window.
+///
+/// Time Complexity:  O(1) bitwise operation
+/// Space Complexity: O(1)
+#[cfg(any(target_os = "windows", test))]
+#[inline]
+const fn normalize_tool_window_ex_style(ex_style: u32) -> u32 {
+    (ex_style & !WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW
+}
+
+#[cfg(target_os = "windows")]
+mod win32_popup {
+    use core::ffi::c_void;
+
+    use tao::platform::windows::WindowExtWindows;
+    use tao::window::Window;
+
+    use super::{WS_EX_TOOLWINDOW, normalize_tool_window_ex_style};
+
+    const GWL_EXSTYLE: i32 = -20;
+    const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
+    const WS_POPUP: u32 = 0x8000_0000;
+    const SWP_NOSIZE: u32 = 0x0001;
+    const SWP_NOMOVE: u32 = 0x0002;
+    const SWP_NOZORDER: u32 = 0x0004;
+    const SWP_NOACTIVATE: u32 = 0x0010;
+    const SWP_FRAMECHANGED: u32 = 0x0020;
+
+    // Null-terminated UTF-16 "STATIC" built-in Win32 class name.
+    const STATIC_CLASS: [u16; 7] = [
+        b'S' as u16,
+        b'T' as u16,
+        b'A' as u16,
+        b'T' as u16,
+        b'I' as u16,
+        b'C' as u16,
+        0,
+    ];
+    const EMPTY_TITLE: [u16; 1] = [0];
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn CreateWindowExW(
+            dw_ex_style: u32,
+            lp_class_name: *const u16,
+            lp_window_name: *const u16,
+            dw_style: u32,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+            hwnd_parent: isize,
+            h_menu: isize,
+            h_instance: isize,
+            lp_param: *const c_void,
+        ) -> isize;
+        fn DestroyWindow(hwnd: isize) -> i32;
+        fn GetWindowLongW(hwnd: isize, index: i32) -> i32;
+        fn SetWindowLongW(hwnd: isize, index: i32, new_long: i32) -> i32;
+        fn SetWindowPos(
+            hwnd: isize,
+            hwnd_insert_after: isize,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            flags: u32,
+        ) -> i32;
+    }
+
+    pub(super) struct HiddenOwnerWindow {
+        hwnd: isize,
+    }
+
+    impl HiddenOwnerWindow {
+        pub(super) fn create() -> Option<Self> {
+            // SAFETY: Creates an invisible unshown STATIC popup tool window owned by no parent,
+            // used strictly as a taskbarless Win32 owner for the tray flyout.
+            let hwnd = unsafe {
+                CreateWindowExW(
+                    WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                    STATIC_CLASS.as_ptr(),
+                    EMPTY_TITLE.as_ptr(),
+                    WS_POPUP,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    core::ptr::null(),
+                )
+            };
+            (hwnd != 0).then_some(Self { hwnd })
+        }
+
+        pub(super) const fn hwnd(&self) -> isize {
+            self.hwnd
+        }
+    }
+
+    impl Drop for HiddenOwnerWindow {
+        fn drop(&mut self) {
+            if self.hwnd != 0 {
+                // SAFETY: `self.hwnd` was created by `CreateWindowExW` and is dropped after the popup.
+                unsafe {
+                    let _ = DestroyWindow(self.hwnd);
+                }
+            }
+        }
+    }
+
+    pub(super) fn enforce_tool_window(window: &Window) {
+        let hwnd = window.hwnd();
+        if hwnd == 0 {
+            return;
+        }
+        // SAFETY: `hwnd` is a live top-level HWND managed by `tao` on the UI thread.
+        unsafe {
+            let current = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            let updated = normalize_tool_window_ex_style(current);
+            if updated != current {
+                let _ = SetWindowLongW(hwnd, GWL_EXSTYLE, updated as i32);
+                let _ = SetWindowPos(
+                    hwnd,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
+        }
     }
 }

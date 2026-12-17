@@ -1,0 +1,72 @@
+name: Nightly Rule Pack & URLBench Validation
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  compile-and-gate-rules:
+    name: Fetch Upstream Lists, Compile Pack & Gate via URLBench
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux desktop headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev pkg-config libssl-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev curl
+
+      - name: Fetch upstream AdGuard & Brave tracking filter lists
+        run: |
+          mkdir -p /tmp/shuddhi-upstream
+          curl -fsSL "https://filters.adtidy.org/extension/ublock/filters/17.txt" -o /tmp/shuddhi-upstream/adguard_trackers.txt
+          curl -fsSL "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/clean-urls.json" -o /tmp/shuddhi-upstream/brave_clean_urls.json
+          cat /tmp/shuddhi-upstream/adguard_trackers.txt > /tmp/shuddhi-upstream/combined.txt
+
+      - name: Resolve signing seed (use repository secret or ephemeral CI verification seed)
+        id: keys
+        env:
+          SIGN_SEED: ${{ secrets.SHUDDHI_RULE_SIGNING_SEED_HEX }}
+        run: |
+          if [ -n "$SIGN_SEED" ]; then
+            echo "seed=$SIGN_SEED" >> "$GITHUB_OUTPUT"
+          else
+            cargo run --release --locked -- pack keygen > /tmp/shuddhi-upstream/keygen.txt
+            SEED=$(grep '^signing_seed_hex=' /tmp/shuddhi-upstream/keygen.txt | cut -d= -f2)
+            echo "seed=$SEED" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compile, verify Ed25519 signature, and export Chrome MV3 DNR ruleset
+        run: |
+          cargo run --release --locked -- pack compile \
+            --input /tmp/shuddhi-upstream/adguard_trackers.txt \
+            --format adguard \
+            --out /tmp/shuddhi-upstream/rules.shuddhi \
+            --signing-seed-hex "${{ steps.keys.outputs.seed }}"
+          cargo run --release --locked -- pack verify /tmp/shuddhi-upstream/rules.shuddhi
+          cargo run --release --locked -- pack export-dnr \
+            --pack /tmp/shuddhi-upstream/rules.shuddhi \
+            --out /tmp/shuddhi-upstream/rules_dnr.json
+
+      - name: Gate compiled pack against 2,400+ URLBench cases (zero-breakage required)
+        run: |
+          cargo run -p shuddhi-bench --release --locked -- \
+            --verify-pack /tmp/shuddhi-upstream/rules.shuddhi \
+            --fail-on-breakage | tee /tmp/shuddhi-upstream/urlbench_report.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightly-rules-and-urlbench
+          path: |
+            /tmp/shuddhi-upstream/rules.shuddhi
+            /tmp/shuddhi-upstream/rules_dnr.json
+            /tmp/shuddhi-upstream/urlbench_report.md

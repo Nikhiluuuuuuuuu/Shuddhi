@@ -2,6 +2,17 @@
 /target/
 /dist/
 /release-assets/
+/packaging/browser-extension/wasm/
+/packaging/browser-extension/pkg/
+/*.exe
+/*.msi
+/*.deb
+/*.rpm
+/*.pkg
+/*.zip
+/*.tar.gz
+/bench_report*.json
+/keygen*.txt
 **/*.rs.bk
 *.profraw
 *.profdata
@@ -9,6 +20,8 @@
 *.log
 *.tmp
 *.bak
+*.swp
+*~
 
 # Fuzzing corpora, artifacts & target
 /fuzz/target/
@@ -22,5 +35,7 @@ desktop.ini
 .vscode/
 .idea/
 .serena/
+.claude/
+.cursor/
 .env
 .env.*

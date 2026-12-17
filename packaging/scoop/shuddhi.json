@@ -1,16 +1,16 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zero-config intelligent cross-platform URL purifier and clipboard protection agent.",
   "homepage": "https://github.com/Nikhiluuuuuuuuu/shuddhi",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-windows-x64-portable.zip",
-      "hash": "b78409e9b1080d0c1e8164b1b6e194bb17369943f89813279df5f42b487ae47c"
+      "url": "https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.3.0/shuddhi-0.3.0-windows-x64-portable.zip",
+      "hash": "PENDING_RELEASE_SHA256"
     },
     "arm64": {
-      "url": "https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.2.0/shuddhi-0.2.0-windows-arm64-portable.zip",
-      "hash": "21e1b4f5014be9f1895d6fc33398b147d15414f5b3595038ad9bfbde3032e4e5"
+      "url": "https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/download/v0.3.0/shuddhi-0.3.0-windows-arm64-portable.zip",
+      "hash": "PENDING_RELEASE_SHA256"
     }
   },
   "bin": "shuddhi.exe",

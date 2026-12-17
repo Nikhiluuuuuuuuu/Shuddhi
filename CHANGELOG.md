@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Added
+- **6-Crate Cargo Workspace & Reusable Pure-Rust Core:** Modularized Shuddhi into `shuddhi-core` (`#![forbid(unsafe_code)]`, `wasm32`-compatible), `shuddhi-rules`, `shuddhi-probe`, `shuddhi-wasm`, `shuddhi-bench`, and the thin desktop `shuddhi` binary (`src/daemon/` split into `runtime`, `clipboard_processor`, `probe_worker`, `daemon_log`, `single_instance`; `cleaning_pipeline` split into `engine`, `context_builder`, `param_evaluator`, `query_parser`, `share_canonicalizer`).
+- **Deep Link Hygiene & Social-Graph Protection:** Strips zero-width watermarking characters (`U+200B..U+200F`, `U+202A..U+202E`, `U+2060..U+2069`, `U+FEFF`, `U+00AD`), warns on mixed-script & confusable Punycode IDN homographs, detects HTML clipboard visible-domain vs. `href` phishing mismatches, and classifies identity-leaking social share parameters (`PrivacyImpact::IdentityLeak`, e.g., YouTube/Spotify `si=`, Instagram `igsh=`, Reddit `share_id=`, Facebook `mibextid=`, X `s=`/`t=`, TikTok `_r=`).
+- **Zero-Latency MV3 Browser Extension (`DNR` + `shuddhi-wasm`):** Added Chrome Manifest V3 `declarativeNetRequest` exporter (`shuddhi pack export-dnr` + bundled `rules_dnr.json`), `crates/shuddhi-wasm` compiled cleanly to `wasm32-unknown-unknown`, and bidirectional `dev.shuddhi.native` Native Messaging support for `record_override` and unified stats.
+- **OS Default-Link Broker Mode:** Added `shuddhi open` and `shuddhi link-broker enable|disable|status|route` to register Shuddhi as an `http`/`https` click handler on Windows, macOS (`CFBundleURLTypes`), and Linux (`.desktop`), intercepting clicked links before browser launch, unwrapping/cleaning, and routing by domain/profile with recursion-loop protection.
+- **Native X-Ray & 30-Second Onboarding Popover + `@2x` HiDPI Tray Icons:** Added borderless HiDPI-aware tray popover window (`src/platform/tray/popover.rs` over `softbuffer`) showing the last 5 cleaned links with color-coded diff chips, one-click **"Undo & Always Keep `?param` on `domain`"** chip overrides, app-aware auto-pause banners, `64x64` `@2x` Windows/Linux tray icons alongside macOS template masks, and a live interactive 30-second first-run demo.
+- **URLBench Benchmark Suite & Nightly Rule-Pack CI:** Added `crates/shuddhi-bench` (`2,065` stratified real-world URLs achieving **100.00% precision**, **100.00% recall**, **$F_{0.25} = 1.0000$**, **0.00% breakage**, **34.0 µs p50 / 89.0 µs p99**) plus `.github/workflows/nightly-rules.yml`.
+
+### Changed & Security
+- **Audited Cryptography, Full Mozilla PSL & Standard Wayland Protocol:** Replaced custom Ed25519 verification with audited `ed25519-dalek` (`verify_strict` + weak-key rejection), replaced the truncated PSL suffix list with full `psl2` (`0.1.67`), and replaced raw Wayland wire socket code with `wl-clipboard-rs` + `wayland-client`.
+- **Zero-Breakage Guardrail & Prior Refinements:** Widened Imgix signed URL (`s=`) hex detection (`16..=64` hex chars), added dedicated `figma.com` canvas/node prior protection (`node-id`, `t`, `page-id`, `viewport`, etc.), and protected branch/version `ref` selectors (`main`, `master`, `develop`, `trunk`, `HEAD`, `vX.Y.Z`) outside tracker contexts.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
@@ -38,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Tolerant RFC & Dual-Zone Parsing:** Preserves UTF-8, Punycode, IPv6, valueless flags (`?verbose`), OData `$` params, array brackets, matrix `;color=` params (while stripping `;jsessionid=`), SPA `#/...?` hash-route queries, scroll-to-text highlights (`#:~:text=`), and unescaped spaces/pipes/brackets.
 - **Native Installers & Packages Across All Platforms:** Windows NSIS setup EXE & portable ZIP (`x64`, `arm64`), macOS Universal `.pkg` & `.tar.gz` (`arm64` + `x64`), and Linux `.deb`, `.rpm`, and portable `.tar.gz` (`x64`, `arm64`).
 
-[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Nikhiluuuuuuuuu/shuddhi/releases/tag/v0.1.0

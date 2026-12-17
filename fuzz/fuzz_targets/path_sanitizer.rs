@@ -1,7 +1,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use shuddhi::intelligence::path_and_fragment::path_sanitizer::sanitize_path_segments;
+use shuddhi_core::path_and_fragment::path_sanitizer::sanitize_path_segments;
 use url::Url;
 
 fuzz_target!(|data: &[u8]| {

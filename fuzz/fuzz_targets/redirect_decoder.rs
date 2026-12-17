@@ -1,8 +1,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use shuddhi::intelligence::unwrapper::redirect_decoder::try_unwrap_redirect;
-use shuddhi::intelligence::unwrapper::unwrap_url;
+use shuddhi_core::unwrapper::redirect_decoder::try_unwrap_redirect;
+use shuddhi_core::unwrapper::unwrap_url;
 use url::Url;
 
 fuzz_target!(|data: &[u8]| {

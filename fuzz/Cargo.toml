@@ -1,3 +1,5 @@
+[workspace]
+
 [package]
 name = "shuddhi-fuzz"
 version = "0.0.0"
@@ -10,9 +12,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 url = "2.5"
-
-[dependencies.shuddhi]
-path = ".."
+shuddhi-core = { path = "../crates/shuddhi-core" }
+shuddhi-probe = { path = "../crates/shuddhi-probe" }
 
 [[bin]]
 name = "url_scanner"

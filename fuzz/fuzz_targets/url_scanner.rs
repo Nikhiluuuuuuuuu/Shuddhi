@@ -1,7 +1,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use shuddhi::core::text::url_scanner::{
+use shuddhi_core::text::url_scanner::{
     extract_standalone_url, replace_url_spans, scan_http_urls,
 };
 

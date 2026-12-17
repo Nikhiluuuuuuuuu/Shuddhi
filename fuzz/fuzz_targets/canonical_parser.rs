@@ -1,9 +1,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use shuddhi::intelligence::verifier::canonical_parser::{
-    extract_canonical_urls, parse_http_link_canonical,
-};
+use shuddhi_probe::canonical_parser::{extract_canonical_urls, parse_http_link_canonical};
 use url::Url;
 
 fuzz_target!(|data: &[u8]| {

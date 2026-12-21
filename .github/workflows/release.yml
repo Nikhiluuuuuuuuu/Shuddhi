@@ -68,7 +68,7 @@ jobs:
         env:
           AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
         if: ${{ env.AZURE_SIGNING_ENDPOINT != '' }}
-        uses: azure/artifact-signing-action@v1
+        uses: azure/artifact-signing-action@v2
         with:
           command: sign
           endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
